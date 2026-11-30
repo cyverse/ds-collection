@@ -138,7 +138,6 @@
           - server_config.advanced_settings.default_number_of_transfer_threads == 4
           - server_config.advanced_settings.number_of_concurrent_delay_rule_executors == 4
           - server_config.advanced_settings.transfer_buffer_size_for_parallel_transfer_in_megabytes == 4
-          - server_config.advanced_settings.transfer_buffer_size_for_parallel_transfer_in_megabytes == 4
           - server_config.catalog_provider_hosts == groups['irods_catalog']
           - server_config.catalog_service_role == 'consumer'
           - server_config.default_hash_scheme == 'MD5'
