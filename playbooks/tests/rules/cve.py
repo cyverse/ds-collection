@@ -6,7 +6,7 @@
 
 """Tests of cve.re rule logic."""
 
-from os import path
+from os import environ, path
 from pathlib import Path
 import subprocess
 import tarfile
@@ -21,7 +21,7 @@ from irods.column import Like
 from irods.data_object import iRODSDataObject
 from irods.exception import (
     CAT_NO_ACCESS_PERMISSION, CATALOG_ALREADY_HAS_ITEM_BY_THAT_NAME, CUT_ACTION_PROCESSED_ERR,
-    iRODSException, SYS_NOT_ALLOWED)
+    SYS_NOT_ALLOWED)
 from irods.message import (
     GenQueryResponse, GenQueryResponseColumn, IntegerProperty, iRODSMessage, LongProperty, Message,
     RodsHostAddress, StringProperty, StringStringMap, SubmessageProperty, UserAdminRequest)
@@ -446,15 +446,12 @@ class PepApiDataObjPutPreTestNoP(_CveTest):
 
     def __init__(self, method: str):
         super().__init__(method)
-        self._iput_resp = None
+        self._uploaded = False
 
     def setUp(self):
         super().setUp()
         self.update_rulebase([('cyverse_core.re', 'mocks/cyverse_core.re')])
-        try:
-            self.put_empty(self.test_data)
-        except iRODSException as e:
-            self._iput_resp = e
+        self._uploaded = self.put_empty(self.test_data)
 
     def tearDown(self):
         self.update_rulebase([('cyverse_core.re', '../../files/irods/etc/irods/cyverse_core.re')])
@@ -468,7 +465,7 @@ class PepApiDataObjPutPreTestNoP(_CveTest):
 
     def test_upload_succeeded(self):
         """Verify that a upload command succeeded"""
-        if self._iput_resp:
+        if not self._uploaded:
             self.fail("upload failed")
 
     def test_cyversecore_called(self):
@@ -714,6 +711,8 @@ class TestPepApiRegDataObjDirectConsumerPut(IrodsTestCase):
                     "IRODS_PORT": "1247",
                     "IRODS_ZONE_NAME": self.irods.zone,
                     "IRODS_USER_NAME": username,
+                    # Only PATH, since HOME would let iput read the tester's rods credentials
+                    "PATH": environ["PATH"],
                 }
                 subprocess.run(
                     f"echo '{password}' | iput '{file.name}' '{obj_path}'",
