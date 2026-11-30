@@ -80,31 +80,35 @@ class _TarTest(_CveTest):
 
     def mk_safe_tar(self) -> iRODSPath:
         """Create a safe tar file"""
-        file = NamedTemporaryFile(delete=False)
-        file.close()
-        with tarfile.open(self._tar_file, "w") as tar:
-            tar.add(file.name)
-        self.irods.data_objects.put(self._tar_file, self.test_data)
-        self._tar_file.unlink()
+        try:
+            with NamedTemporaryFile() as file, tarfile.open(self._tar_file, "w") as tar:
+                tar.add(file.name)
+            self.irods.data_objects.put(self._tar_file, self.test_data)
+        finally:
+            self._tar_file.unlink(missing_ok=True)
         return self.test_data
 
     def mk_unsafe_tar(self) -> iRODSPath:
         """Create an unsafe tar file"""
         msiexeccmd_bin = Path('/var/lib/irods/msiExecCmd_bin')
+        created_dir = not msiexeccmd_bin.exists()
         msiexeccmd_bin.mkdir(exist_ok=True)
         file = msiexeccmd_bin.joinpath("TestIsUnsafeTar")
-        file.touch()
-        subprocess.run(
-            f"tar --absolute-names --create --file={self._tar_file} {file}",
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            shell=True,
-            check=True,
-            encoding='utf-8')
-        file.unlink()
-        msiexeccmd_bin.rmdir()
-        self.irods.data_objects.put(self._tar_file, self.test_data)
-        self._tar_file.unlink()
+        try:
+            file.touch()
+            subprocess.run(
+                f"tar --absolute-names --create --file={self._tar_file} {file}",
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                shell=True,
+                check=True,
+                encoding='utf-8')
+            self.irods.data_objects.put(self._tar_file, self.test_data)
+        finally:
+            self._tar_file.unlink(missing_ok=True)
+            file.unlink(missing_ok=True)
+            if created_dir:
+                msiexeccmd_bin.rmdir()
         return self.test_data
 
 
@@ -391,24 +395,24 @@ class PepApiDataObjPutPreTestP(_CveTest):
 
     def setUp(self):
         super().setUp()
-        file = NamedTemporaryFile(delete=False)
-        file.close()
         self.update_rulebase([('cyverse_core.re', 'mocks/cyverse_core.re')])
-        iput = f"""
-            echo '{test_rules.IRODS_PASSWORD}' \
-                | iput -p /var/lib/irods/tmp_file '{file.name}' '{self.test_data}'
-        """
-        resp = subprocess.run(
-            iput,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            shell=True,
-            check=False,
-            encoding='utf-8')
+        with NamedTemporaryFile() as file:
+            iput = f"""
+                echo '{test_rules.IRODS_PASSWORD}' \
+                    | iput -p /var/lib/irods/tmp_file '{file.name}' '{self.test_data}'
+            """
+            resp = subprocess.run(
+                iput,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                shell=True,
+                check=False,
+                encoding='utf-8')
         self._iput_resp = resp.returncode
 
     def tearDown(self):
         self.update_rulebase([('cyverse_core.re', '../../files/irods/etc/irods/cyverse_core.re')])
+        self.ensure_obj_absent(self.test_data)
         super().tearDown()
 
     @unittest.skipIf(
@@ -707,8 +711,7 @@ class TestPepApiRegDataObjDirectConsumerPut(IrodsTestCase):
         self.ensure_user_exists(username, password=password)
         obj_path = iRODSPath(self.irods.zone, "home", username, "obj")
         try:
-            with NamedTemporaryFile(delete=False) as file:
-                file.close()
+            with NamedTemporaryFile() as file:
                 csc_env = {
                     "IRODS_HOST": "dstesting-consumer_configured-1.dstesting_default",
                     "IRODS_PORT": "1247",
