@@ -80,9 +80,7 @@ class _TarTest(_CveTest):
 
     def mk_safe_tar(self) -> iRODSPath:
         """Create a safe tar file"""
-        file = NamedTemporaryFile(delete=False)
-        file.close()
-        with tarfile.open(self._tar_file, "w") as tar:
+        with NamedTemporaryFile() as file, tarfile.open(self._tar_file, "w") as tar:
             tar.add(file.name)
         self.irods.data_objects.put(self._tar_file, self.test_data)
         self._tar_file.unlink()
@@ -391,20 +389,19 @@ class PepApiDataObjPutPreTestP(_CveTest):
 
     def setUp(self):
         super().setUp()
-        file = NamedTemporaryFile(delete=False)
-        file.close()
         self.update_rulebase([('cyverse_core.re', 'mocks/cyverse_core.re')])
-        iput = f"""
-            echo '{test_rules.IRODS_PASSWORD}' \
-                | iput -p /var/lib/irods/tmp_file '{file.name}' '{self.test_data}'
-        """
-        resp = subprocess.run(
-            iput,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            shell=True,
-            check=False,
-            encoding='utf-8')
+        with NamedTemporaryFile() as file:
+            iput = f"""
+                echo '{test_rules.IRODS_PASSWORD}' \
+                    | iput -p /var/lib/irods/tmp_file '{file.name}' '{self.test_data}'
+            """
+            resp = subprocess.run(
+                iput,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                shell=True,
+                check=False,
+                encoding='utf-8')
         self._iput_resp = resp.returncode
 
     def tearDown(self):
@@ -707,8 +704,7 @@ class TestPepApiRegDataObjDirectConsumerPut(IrodsTestCase):
         self.ensure_user_exists(username, password=password)
         obj_path = iRODSPath(self.irods.zone, "home", username, "obj")
         try:
-            with NamedTemporaryFile(delete=False) as file:
-                file.close()
+            with NamedTemporaryFile() as file:
                 csc_env = {
                     "IRODS_HOST": "dstesting-consumer_configured-1.dstesting_default",
                     "IRODS_PORT": "1247",
