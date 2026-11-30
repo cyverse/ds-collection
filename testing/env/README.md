@@ -23,6 +23,10 @@ export DB_USER=irodsuser
 # The host name of the PostgreSQL server
 export DBMS_HOST="$ENV_NAME"-dbms_configured-1."$DOMAIN"
 
+# The password of rods, the zone's administrative account, which the iRODS
+# servers also use to authenticate to each other
+export IRODS_CLERVER_PASSWORD=password
+
 # The end of the port range available for parallel transfer and reconnections.
 # The beginning of the range is 20000.
 export IRODS_LAST_EPHEMERAL_PORT=20009
