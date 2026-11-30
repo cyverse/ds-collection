@@ -6,7 +6,7 @@
 
 """Tests of cve.re rule logic."""
 
-from os import environ, path
+from os import defpath, environ, path
 from pathlib import Path
 import subprocess
 import tarfile
@@ -459,12 +459,12 @@ class PepApiDataObjPutPreTestNoP(_CveTest):
         super().tearDown()
 
     def test_upload_exists(self):
-        """Verify that no upload happened"""
+        """Verify that the upload happened"""
         if not self.irods.data_objects.exists(self.test_data):
             self.fail("The file wasn't uploaded")
 
     def test_upload_succeeded(self):
-        """Verify that a upload command succeeded"""
+        """Verify that the upload command succeeded"""
         if not self._uploaded:
             self.fail("upload failed")
 
@@ -712,16 +712,18 @@ class TestPepApiRegDataObjDirectConsumerPut(IrodsTestCase):
                     "IRODS_ZONE_NAME": self.irods.zone,
                     "IRODS_USER_NAME": username,
                     # Only PATH, since HOME would let iput read the tester's rods credentials
-                    "PATH": environ["PATH"],
+                    "PATH": environ.get("PATH", defpath),
                 }
-                subprocess.run(
+                resp = subprocess.run(
                     f"echo '{password}' | iput '{file.name}' '{obj_path}'",
                     env=csc_env,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     shell=True,
-                    check=True,
+                    check=False,
                     encoding='utf-8')
+            if resp.returncode != 0:
+                self.fail(f"iput to the catalog consumer failed: {resp.stderr}")
             if not self.irods.data_objects.exists(obj_path):
                 self.fail("Put to catalog consumer was blocked")
         finally:
