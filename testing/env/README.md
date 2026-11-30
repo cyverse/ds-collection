@@ -21,7 +21,11 @@ export DOMAIN="$ENV_NAME"_default
 export DB_USER=irodsuser
 
 # The host name of the PostgreSQL server
-export DBMS_HOST="$ENV_NAME"_dbms_configured_1."$DOMAIN"
+export DBMS_HOST="$ENV_NAME"-dbms_configured-1."$DOMAIN"
+
+# The password of rods, the zone's administrative account, which the iRODS
+# servers also use to authenticate to each other
+export IRODS_CLERVER_PASSWORD=password
 
 # The end of the port range available for parallel transfer and reconnections.
 # The beginning of the range is 20000.
@@ -52,14 +56,14 @@ export IRODS_VAULT=/var/lib/irods/Vault
 export IRODS_ZONE_NAME=testing
 
 # The host name of the configured catalog service consumer
-export IRODS_CONSUMER_CONF_HOST="$ENV_NAME"_consumer_configured_1."$DOMAIN"
+export IRODS_CONSUMER_CONF_HOST="$ENV_NAME"-consumer_configured-1."$DOMAIN"
 
 # The name of the default resource to use
 export IRODS_DEFAULT_RESOURCE="$IRODS_RES_CONF_INGEST_NAME"
 
 # The host name of the configured catalog service provider
-export IRODS_PROVIDER_CONF_HOST="$ENV_NAME"_provider_configured_1."$DOMAIN"
+export IRODS_PROVIDER_CONF_HOST="$ENV_NAME"-provider_configured-1."$DOMAIN"
 
 # The host name of the unconfigured service provider
-export IRODS_PROVIDER_UNCONF_HOST="$ENV_NAME"_provider_unconfigured_1."$DOMAIN"
+export IRODS_PROVIDER_UNCONF_HOST="$ENV_NAME"-provider_unconfigured-1."$DOMAIN"
 ```
