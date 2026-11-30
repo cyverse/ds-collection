@@ -80,10 +80,12 @@ class _TarTest(_CveTest):
 
     def mk_safe_tar(self) -> iRODSPath:
         """Create a safe tar file"""
-        with NamedTemporaryFile() as file, tarfile.open(self._tar_file, "w") as tar:
-            tar.add(file.name)
-        self.irods.data_objects.put(self._tar_file, self.test_data)
-        self._tar_file.unlink()
+        try:
+            with NamedTemporaryFile() as file, tarfile.open(self._tar_file, "w") as tar:
+                tar.add(file.name)
+            self.irods.data_objects.put(self._tar_file, self.test_data)
+        finally:
+            self._tar_file.unlink(missing_ok=True)
         return self.test_data
 
     def mk_unsafe_tar(self) -> iRODSPath:
@@ -91,18 +93,22 @@ class _TarTest(_CveTest):
         msiexeccmd_bin = Path('/var/lib/irods/msiExecCmd_bin')
         msiexeccmd_bin.mkdir(exist_ok=True)
         file = msiexeccmd_bin.joinpath("TestIsUnsafeTar")
-        file.touch()
-        subprocess.run(
-            f"tar --absolute-names --create --file={self._tar_file} {file}",
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            shell=True,
-            check=True,
-            encoding='utf-8')
-        file.unlink()
-        msiexeccmd_bin.rmdir()
-        self.irods.data_objects.put(self._tar_file, self.test_data)
-        self._tar_file.unlink()
+        try:
+            file.touch()
+            subprocess.run(
+                f"tar --absolute-names --create --file={self._tar_file} {file}",
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                shell=True,
+                check=True,
+                encoding='utf-8')
+        finally:
+            file.unlink(missing_ok=True)
+            msiexeccmd_bin.rmdir()
+        try:
+            self.irods.data_objects.put(self._tar_file, self.test_data)
+        finally:
+            self._tar_file.unlink(missing_ok=True)
         return self.test_data
 
 
@@ -406,6 +412,7 @@ class PepApiDataObjPutPreTestP(_CveTest):
 
     def tearDown(self):
         self.update_rulebase([('cyverse_core.re', '../../files/irods/etc/irods/cyverse_core.re')])
+        self.ensure_obj_absent(self.test_data)
         super().tearDown()
 
     @unittest.skipIf(
