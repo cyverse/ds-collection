@@ -91,6 +91,7 @@ class _TarTest(_CveTest):
     def mk_unsafe_tar(self) -> iRODSPath:
         """Create an unsafe tar file"""
         msiexeccmd_bin = Path('/var/lib/irods/msiExecCmd_bin')
+        created_dir = not msiexeccmd_bin.exists()
         msiexeccmd_bin.mkdir(exist_ok=True)
         file = msiexeccmd_bin.joinpath("TestIsUnsafeTar")
         try:
@@ -102,13 +103,12 @@ class _TarTest(_CveTest):
                 shell=True,
                 check=True,
                 encoding='utf-8')
-        finally:
-            file.unlink(missing_ok=True)
-            msiexeccmd_bin.rmdir()
-        try:
             self.irods.data_objects.put(self._tar_file, self.test_data)
         finally:
             self._tar_file.unlink(missing_ok=True)
+            file.unlink(missing_ok=True)
+            if created_dir:
+                msiexeccmd_bin.rmdir()
         return self.test_data
 
 
