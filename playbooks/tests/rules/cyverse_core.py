@@ -15,6 +15,7 @@ from irods.exception import (
     CAT_NO_ROWS_FOUND,
     CATALOG_ALREADY_HAS_ITEM_BY_THAT_NAME,
     FAIL_ACTION_ENCOUNTERED_ERR,
+    GroupDoesNotExist,
     UserDoesNotExist,
 )
 from irods.path import iRODSPath
@@ -51,7 +52,7 @@ def tearDownModule():  # pylint: disable=invalid-name
     test_rules.tearDownModule()
 
 
-class CyverseCoreTestCase(IrodsTestCase):
+class _CyverseCoreTestCase(IrodsTestCase):
     """Base class for CyVerse core tests."""
 
     def __init__(self, method_name: str):
@@ -73,7 +74,7 @@ class CyverseCoreTestCase(IrodsTestCase):
         return False
 
 
-class CyverseCoreMkdataobjsessvarTest(CyverseCoreTestCase):
+class CyverseCoreMkdataobjsessvarTest(_CyverseCoreTestCase):
     """Tests of _cyverse_core_mkDataObjSessVar"""
 
     def test(self):
@@ -84,7 +85,7 @@ class CyverseCoreMkdataobjsessvarTest(CyverseCoreTestCase):
                     '_cyverse_core_mkDataObjSessVar', [p], IrodsVal.string('ipc-data-obj-/a/path'))
 
 
-class CyverseCoreDataobjcreated(ABC, CyverseCoreTestCase):
+class _CyverseCoreDataobjcreated(ABC, _CyverseCoreTestCase):
     """The base class for _cyverse_core_dataObjCreated tests"""
 
     def setUp(self):
@@ -119,7 +120,7 @@ class CyverseCoreDataobjcreated(ABC, CyverseCoreTestCase):
         return f'cyverse_repl_dataObjCreated({self.irods.username}, {self.irods.zone}, DataObjInfo)'
 
 
-class CyverseCoreDataobjcreatedFull(CyverseCoreDataobjcreated):
+class CyverseCoreDataobjcreatedFull(_CyverseCoreDataobjcreated):
     """Tests _cyverse_core_dataObjCreated where Step=FULL"""
 
     def test_coge(self):
@@ -141,7 +142,7 @@ class CyverseCoreDataobjcreatedFull(CyverseCoreDataobjcreated):
         return "FULL"
 
 
-class CyverseCoreDataobjcreatedStart(CyverseCoreDataobjcreated):
+class CyverseCoreDataobjcreatedStart(_CyverseCoreDataobjcreated):
     """Tests _cyverse_core_dataObjCreated where Step=START"""
 
     def test_coge(self):
@@ -163,7 +164,7 @@ class CyverseCoreDataobjcreatedStart(CyverseCoreDataobjcreated):
         return "START"
 
 
-class CyverseCoreDataobjcreatedFinish(CyverseCoreDataobjcreated):
+class CyverseCoreDataobjcreatedFinish(_CyverseCoreDataobjcreated):
     """Tests _cyverse_core_dataObjCreated where Step=FINISH"""
 
     def test_coge(self):
@@ -185,7 +186,7 @@ class CyverseCoreDataobjcreatedFinish(CyverseCoreDataobjcreated):
         return "FINISH"
 
 
-class CyverseCoreDataobjmetadatamodified(CyverseCoreTestCase):
+class CyverseCoreDataobjmetadatamodified(_CyverseCoreTestCase):
     """Tests of _cyverse_core_dataObjMetadataModified """
 
     def test_cyverse_logic(self):
@@ -212,94 +213,93 @@ class CyverseCoreDataobjmetadatamodified(CyverseCoreTestCase):
             obj.unlink(force=True)
 
 
-class AccreatecollbyadminTest(CyverseCoreTestCase):
-    """Tests of acCreateCollByAdmin"""
+class AccreateuserGroupTest(_CyverseCoreTestCase):
+    """Tests of acCreateUser creating a group"""
 
-    def __init__(self, method_name: str):
-        super().__init__(method_name)
-        self._username = 'user'
+    _GROUP = 'test_acCreateUser_group'
 
     def setUp(self):
         super().setUp()
-        self.irods.users.create(self._username, 'rodsuser')
+        test_rules.clear_rods_log()
+        self.irods.groups.create(self._GROUP)
 
     def tearDown(self):
-        self.irods.users.remove(self._username)
+        try:
+            self.irods.groups.remove(self._GROUP)
+        except GroupDoesNotExist:
+            pass
         super().tearDown()
 
-    def test_verify_coll_created(self):
-        """Verify that the home collection is created"""
-        if not self.irods.collections.exists(iRODSPath(self.irods.zone, 'home', self._username)):
-            self.fail("home collection not created")
+    def test_cyverse_logic_not_called(self):
+        """Test that the cyverse_logic.re version of this PEP is called"""
+        if self.verify_msg_logged("cyverse_logic_acCreateUser"):
+            self.fail("cyverse_logic_acCreateUser called")
 
-    def test_cyverselogic_called(self):
-        """Verify that the implementation in cyverse_logic.re is called"""
-        parent_coll = iRODSPath(self.irods.zone, 'home')
+    def test_group_created(self):
+        """Test that the group is created"""
+        try:
+            self.irods.groups.get(self._GROUP)
+        except GroupDoesNotExist:
+            self.fail("group wasn't created")
+
+    @unittest.skip("not implemented")
+    def test_group_not_in_public(self):
+        """Test that the group is not in the public group"""
+
+
+class AccreateuserAuthenticatedUserTest(_CyverseCoreTestCase):
+    """Tests of acCreateUser creating an authenticated user"""
+
+    _USERNAME = 'test_acCreateUser_user'
+
+    def setUp(self):
+        super().setUp()
+        test_rules.clear_rods_log()
+        self.irods.users.create(self._USERNAME, 'rodsuser')
+
+    def tearDown(self):
+        self.ensure_user_absent(self._USERNAME)
+        super().tearDown()
+
+    def test_cyverse_logic_called(self):
+        """Test that the cyverse_logic.re version of this PEP is called"""
         msg = (
-            "cyverse_logic_acCreateCollByAdmin("
-            f"{parent_coll}, {self._username}, {self.irods.username}, {self.irods.zone})")
+            "cyverse_logic_acCreateUser("
+            f"{self.irods.username}, {self.irods.zone}, {self._USERNAME})"
+        )
         if not self.verify_msg_logged(msg):
-            self.fail("cyverse_logic_acCreateCollByAdmin not called")
+            self.fail("cyverse_logic_acCreateUser not called")
+
+    @unittest.skip("not implemented")
+    def test_user_created(self):
+        """Test that a user is created"""
+
+    @unittest.skip("not implemented")
+    def test_user_in_public(self):
+        """Test that the user is added to the public group"""
 
 
-class AccreateuserzonecollectionsGroup(CyverseCoreTestCase):
-    """Test acCreateUserZoneCollections group creation"""
+class AccreateuserUserTest(_CyverseCoreTestCase):
+    """Tests of acCreateUser creating a normal user"""
 
-    def setUp(self):
-        super().setUp()
-        self._group_name = 'testers'
-        try:
-            self.irods.groups.create(self._group_name)
-        except CATALOG_ALREADY_HAS_ITEM_BY_THAT_NAME:
-            pass
-
-    def tearDown(self):
-        self.irods.groups.remove(self._group_name)
-        super().tearDown()
-
-    def test_no_home_coll(self):
-        """Test that no home collection is created for the group"""
-        home = os.path.join('/', self.irods.zone, 'home', self._group_name)
-        if self.irods.collections.exists(home):
-            self.fail('home collection created for group')
-
-    def test_no_trash_coll(self):
-        """Test that no trash collection is created for the group"""
-        trash = os.path.join('/', self.irods.zone, 'trash/home', self._group_name)
-        if self.irods.collections.exists(trash):
-            self.fail('trash collection created for group')
+    @unittest.skip("not implemented")
+    def test_anonymous(self):
+        """Test creation of anonymous user"""
 
 
-class AccreateuserzonecollectionsUser(CyverseCoreTestCase):
-    """Test acCreateUserZoneCollections user creation"""
+class AccreateuserTest(_CyverseCoreTestCase):
+    """Tests of acCreateUser"""
 
-    def setUp(self):
-        super().setUp()
-        self._user_name = 'tester'
-        try:
-            self.irods.users.remove(self._user_name)
-        except UserDoesNotExist:
-            pass
-        self.irods.users.create(self._user_name, 'rodsuser')
+    @unittest.skip("not implemented")
+    def test_create_groupadmin(self):
+        """Test the createion of a group admin user"""
 
-    def tearDown(self):
-        self.irods.users.remove(self._user_name)
-        super().tearDown()
-
-    def test_home_coll(self):
-        """Verify that when a user is created, a home collection is created"""
-        home = os.path.join('/', self.irods.zone, 'home', self._user_name)
-        if not self.irods.collections.exists(home):
-            self.fail(f'home collection {home} not created for user {self._user_name}')
-
-    def test_trash_coll(self):
-        """Verify that when a user is created, a trash collection is created"""
-        trash = os.path.join('/', self.irods.zone, 'trash/home', self._user_name)
-        if not self.irods.collections.exists(trash):
-            self.fail(f'trash collection {trash} created for user {self._user_name}')
+    @unittest.skip("not implemented")
+    def test_create_rodsadmin(self):
+        """Test the createion of a group admin user"""
 
 
-class Acdatadeletepolicy(CyverseCoreTestCase):
+class Acdatadeletepolicy(_CyverseCoreTestCase):
     """Tests of acDataDeletePolicy"""
 
     def test_cyverselogic_called(self):
@@ -311,7 +311,7 @@ class Acdatadeletepolicy(CyverseCoreTestCase):
             self.fail("cyverse_logic_acDataDeletePolicy not called")
 
 
-class Acdeletecollbyadminifpresent(CyverseCoreTestCase):
+class Acdeletecollbyadminifpresent(_CyverseCoreTestCase):
     """Tests of acDeleteCollByAdminIfPresent"""
 
     _TEST_USER = 'test_acDeleteCollByAdminIfPresent'
@@ -336,7 +336,7 @@ class Acdeletecollbyadminifpresent(CyverseCoreTestCase):
         """Verify that the trash collection was deleted"""
 
 
-class Acpreconnect(CyverseCoreTestCase):
+class Acpreconnect(_CyverseCoreTestCase):
     """Tests of acPreConnect"""
 
     def test_cyverse_logic(self):
@@ -346,7 +346,7 @@ class Acpreconnect(CyverseCoreTestCase):
             self.fail("cyverse_logic_acPreConnect wasn't called")
 
 
-class Acsetrescschemeforcreate(CyverseCoreTestCase):
+class Acsetrescschemeforcreate(_CyverseCoreTestCase):
     """Tests of acSetRescSchemeForCreate"""
 
     def test_cyverserepl_called(self):
@@ -359,7 +359,7 @@ class Acsetrescschemeforcreate(CyverseCoreTestCase):
         self.ensure_obj_absent(self.artifact_file)
 
 
-class Acsetrescschemeforrepl(CyverseCoreTestCase):
+class Acsetrescschemeforrepl(_CyverseCoreTestCase):
     """Tests of acSetRescSchemeForRepl"""
 
     def test_cyverserepl_called(self):
@@ -373,7 +373,7 @@ class Acsetrescschemeforrepl(CyverseCoreTestCase):
         self.ensure_obj_absent(self.artifact_file)
 
 
-class PepApiCollCreatePostTest(CyverseCoreTestCase):
+class PepApiCollCreatePostTest(_CyverseCoreTestCase):
     """Test pep_api_coll_create_post"""
 
     def __init__(self, method_name: str):
@@ -403,7 +403,7 @@ class PepApiCollCreatePostTest(CyverseCoreTestCase):
             self.fail('cyverse_trash_api_coll_create_post not called')
 
 
-class PepApiDataObjCopyPostTest(CyverseCoreTestCase):
+class PepApiDataObjCopyPostTest(_CyverseCoreTestCase):
     """Test pep_api_data_obj_copy_post"""
 
     def __init__(self, method_name: str):
@@ -437,7 +437,7 @@ class PepApiDataObjCopyPostTest(CyverseCoreTestCase):
             self.fail('cyverse_trash_api_data_obj_copy_post not called')
 
 
-class PepApiDataObjCopyPreTest(CyverseCoreTestCase):
+class PepApiDataObjCopyPreTest(_CyverseCoreTestCase):
     """Test pep_api_data_obj_copy_pre"""
 
     def __init__(self, method_name: str):
@@ -461,7 +461,7 @@ class PepApiDataObjCopyPreTest(CyverseCoreTestCase):
             self.fail('cyverse_encryption_api_data_obj_copy_pre not called')
 
 
-class PepApiDataObjCreatePostTest(CyverseCoreTestCase):
+class PepApiDataObjCreatePostTest(_CyverseCoreTestCase):
     """Test pep_api_data_obj_create_post"""
 
     def setUp(self):
@@ -488,7 +488,7 @@ class PepApiDataObjCreatePostTest(CyverseCoreTestCase):
             self.fail('cyverse_trash_api_data_obj_create_post not called')
 
 
-class PepApiDataObjCreatePreTest(CyverseCoreTestCase):
+class PepApiDataObjCreatePreTest(_CyverseCoreTestCase):
     """Test pep_api_data_obj_create_pre"""
 
     def setUp(self):
@@ -505,7 +505,7 @@ class PepApiDataObjCreatePreTest(CyverseCoreTestCase):
             self.fail('cyverse_encryption_api_data_obj_create_pre not called')
 
 
-class PepApiDataObjCreateAndStatPreTest(CyverseCoreTestCase):
+class PepApiDataObjCreateAndStatPreTest(_CyverseCoreTestCase):
     """
     Test pep_api_data_obj_create_and_stat_pre.
 
@@ -520,7 +520,7 @@ class PepApiDataObjCreateAndStatPreTest(CyverseCoreTestCase):
             self.fail('pep_api_data_obj_create_and_stat_pre call not logged')
 
 
-class PepApiDataObjOpenPreTest(CyverseCoreTestCase):
+class PepApiDataObjOpenPreTest(_CyverseCoreTestCase):
     """Test pep_api_data_obj_open_pre"""
 
     def setUp(self):
@@ -538,7 +538,7 @@ class PepApiDataObjOpenPreTest(CyverseCoreTestCase):
                 self.fail('ipcEncryption_api_data_obj_open_pre not called')
 
 
-class PepApiDataObjOpenAndStatPreTest(CyverseCoreTestCase):
+class PepApiDataObjOpenAndStatPreTest(_CyverseCoreTestCase):
     """
     Test pep_api_data_obj_open_and_stat_pre"
 
@@ -553,7 +553,7 @@ class PepApiDataObjOpenAndStatPreTest(CyverseCoreTestCase):
             self.fail('pep_api_data_obj_open_and_stat_pre call not logged')
 
 
-class PepApiDataObjPutTest(CyverseCoreTestCase):
+class PepApiDataObjPutTest(_CyverseCoreTestCase):
     """Tests pep_api_data_obj_put_*"""
 
     def setUp(self):
@@ -596,7 +596,7 @@ class PepApiDataObjPutTest(CyverseCoreTestCase):
             self.fail('cyverse_trash_api_data_obj_put_post not called')
 
 
-class PepApiDataObjRenameTest(CyverseCoreTestCase):
+class PepApiDataObjRenameTest(_CyverseCoreTestCase):
     """Test pep_api_data_obj_rename_pre"""
 
     def __init__(self, method_name: str):
@@ -633,7 +633,7 @@ class PepApiDataObjRenameTest(CyverseCoreTestCase):
             self.fail('cyverse_trash_api_data_obj_rename_pre not called')
 
 
-class PepApiDataObjUnlinkTest(CyverseCoreTestCase):
+class PepApiDataObjUnlinkTest(_CyverseCoreTestCase):
     """Tests of pep_api_data_obj_unlink PEPs"""
 
     def setUp(self):
@@ -670,7 +670,7 @@ class PepApiDataObjUnlinkTest(CyverseCoreTestCase):
             self.fail('cyverse_trash_api_data_obj_unlink_pre not called')
 
 
-class PepApiRmCollTest(CyverseCoreTestCase):
+class PepApiRmCollTest(_CyverseCoreTestCase):
     """Tests of pep_api_rm_coll PEPs"""
 
     def setUp(self):
@@ -692,7 +692,7 @@ class PepApiRmCollTest(CyverseCoreTestCase):
 
 
 @test_rules.unimplemented
-class PepApiStructFileExtAndRegPre(CyverseCoreTestCase):
+class PepApiStructFileExtAndRegPre(_CyverseCoreTestCase):
     """Test pep_api_struct_file_ext_and_reg_pre
 
     XXX: This PEP is broken because of bug
@@ -700,7 +700,7 @@ class PepApiStructFileExtAndRegPre(CyverseCoreTestCase):
     """
 
 
-class CyverseCorePublicTest(CyverseCoreTestCase):
+class CyverseCorePublicTest(_CyverseCoreTestCase):
     """Test the public entities cyverse_core.re rule-base"""
 
     @unittest.skip("not implemented")

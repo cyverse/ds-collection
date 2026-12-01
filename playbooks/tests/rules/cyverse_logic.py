@@ -6,6 +6,7 @@
 
 """Tests of cyverse_logic.re rule logic."""
 
+from os import path
 import unittest
 
 from irods.path import iRODSPath
@@ -82,11 +83,11 @@ class TestUserInfo(IrodsTestCase):
         is not a rodsadmin
         """
         name = 'grouphandler'
-        self.ensure_user_exists(name, user_type='groupadmin')
+        self.ensure_user_exists(name)
         try:
             self._test_rule(name, False)
         finally:
-            self.irods.users.remove(name)
+            self.ensure_user_absent(name)
 
     def test_isadm_rodsadmin(self):
         """
@@ -108,11 +109,11 @@ class TestUserInfo(IrodsTestCase):
         rodsadmin
         """
         name = 'user'
-        self.irods.users.create(name, 'rodsuser')
+        self.ensure_user_exists(name)
         try:
             self._test_rule(name, False)
         finally:
-            self.irods.users.remove(name)
+            self.ensure_user_absent(name)
 
     def _test_rule(self, name, expected_result):
         self.fn_test(
@@ -178,9 +179,46 @@ class TestGetnewavusetting(IrodsTestCase):
             IrodsVal.string(exp_res))
 
 
-@test_rules.unimplemented
 class TestChksumrepl(IrodsTestCase):
     """Tests of cyverse_logic_chksumRepl"""
+
+    def __init__(self, methodName: str) -> None:
+        super().__init__(methodName)
+        self._cwd = path.dirname(__file__)
+        self._obj = None
+
+    def setUp(self):
+        super().setUp()
+        self._obj = self.irods.data_objects.create(
+            iRODSPath(self.irods.zone, 'home', self.irods.username, 'chksum_test'))
+        mock_at_path = path.join(self._cwd, 'mocks', 'ichksum-exec')
+        self.scp.put(mock_at_path, '/var/lib/irods/msiExecCmd_bin')
+
+    def tearDown(self):
+        real_at_path = path.join(
+            self._cwd, '../../files/irods/var/lib/irods/msiExecCmd_bin/ichksum-exec')
+        self.scp.put(real_at_path, '/var/lib/irods/msiExecCmd_bin')
+        self._obj.unlink(force=True)
+        super().tearDown()
+
+    def test_repl_has_chksum(self):
+        """Verify that if the replica has a checksum, ichksum not called"""
+        self._obj.chksum()
+        self._call_chksum_repl()
+        for line in self.tail_rods_log():
+            if 'ickksum-exec' in line:
+                self.fail("ichksum was called when the replica had a checksum")
+
+    @unittest.skip("not implemented")
+    def test_repl_missing_chksum(self):
+        """
+        Verify that if the replica is missing a checksum, ichksum is called
+        """
+
+    def _call_chksum_repl(self):
+        test_rules.clear_rods_log()
+        rule_src = f'cyverse_logic_chksumRepl({self._obj.id}, 0)'
+        self.exec_rule(self.mk_rule(rule_src), IrodsType.NONE)
 
 
 class TestChecksums(IrodsTestCase):
@@ -221,6 +259,10 @@ class TestPrivateCyVerseLogic(IrodsTestCase):
     @unittest.skip("not implemented")
     def test_rodsadmin_group_permissions(self):
         """Test private rodsadmin group permissions rule logic"""
+
+    @unittest.skip("not implemented")
+    def test_user_creation(self):
+        """Test private user creation logic"""
 
 
 class TestAcpostprocformodifyavumetadataGeneralProcessable(IrodsTestCase):
@@ -322,8 +364,8 @@ class TestStaticPeps(IrodsTestCase):
         """Test cyverse_logic_acPreProcForModifyAVUMetadata"""
 
     @unittest.skip("not implemented")
-    def test_accreatecollbyadmin(self):
-        """Test cyverse_logic_acCreateCollByAdmin"""
+    def test_accreateuser(self):
+        """Test cyverse_logic_acCreateUser"""
 
     @unittest.skip("not implemented")
     def test_acpostprocforcollcreate(self):
