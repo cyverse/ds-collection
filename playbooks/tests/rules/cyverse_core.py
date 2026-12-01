@@ -314,31 +314,26 @@ class Acdatadeletepolicy(CyverseCoreTestCase):
 class Acdeletecollbyadminifpresent(CyverseCoreTestCase):
     """Tests of acDeleteCollByAdminIfPresent"""
 
-    def __init__(self, method_name: str):
-        super().__init__(method_name)
-        self._coll_path = None
+    _TEST_USER = 'test_acDeleteCollByAdminIfPresent'
 
     def setUp(self) -> None:
         super().setUp()
-        self._coll_path = iRODSPath(self.irods.zone, 'home', self.irods.username, 'coll')
-        self.irods.collections.create(self._coll_path)
-        subprocess.run(
-            f"echo '{test_rules.IRODS_PASSWORD}' | iadmin rmdir '{self._coll_path}'",
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            shell=True,
-            check=True,
-            encoding='utf-8')
+        self.ensure_user_exists(self._TEST_USER)
+        self.ensure_user_absent(self._TEST_USER)
 
     def test_cyverse_logic(self):
         """Verify that the cyverse_logic version of this PEP is called"""
         if not self.verify_msg_logged("cyverse_logic_acDeleteCollByAdminIfPresent"):
             self.fail("cyverse_logic_acDeleteCollByAdminIfPresent not called")
 
-    def test_deleted(self):
-        """Verify that the collection was deleted"""
-        if self.irods.collections.exists(self._coll_path):
-            self.fail("the collection wasn't deleted")
+    def test_home_deleted(self):
+        """Verify that the home collection was deleted"""
+        if self.irods.collections.exists(iRODSPath(self.irods.zone, 'home', self._TEST_USER)):
+            self.fail("the home collection wasn't deleted")
+
+    @unittest.skip("not implemented")
+    def test_trash_deleted(self):
+        """Verify that the trash collection was deleted"""
 
 
 class Acpreconnect(CyverseCoreTestCase):
