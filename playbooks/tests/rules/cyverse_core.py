@@ -12,12 +12,8 @@ import subprocess
 import unittest
 
 from irods.exception import (
-    CAT_NO_ROWS_FOUND,
-    CATALOG_ALREADY_HAS_ITEM_BY_THAT_NAME,
-    FAIL_ACTION_ENCOUNTERED_ERR,
-    GroupDoesNotExist,
-    UserDoesNotExist,
-)
+    CAT_NO_ROWS_FOUND, FAIL_ACTION_ENCOUNTERED_ERR, GroupDoesNotExist, UserDoesNotExist)
+
 from irods.path import iRODSPath
 
 import test_rules
@@ -242,9 +238,10 @@ class AccreateuserGroupTest(_CyverseCoreTestCase):
         except GroupDoesNotExist:
             self.fail("group wasn't created")
 
-    @unittest.skip("not implemented")
     def test_group_not_in_public(self):
         """Test that the group is not in the public group"""
+        if self.irods.groups.get("public").hasmember(self._GROUP):
+            self.fail("group is in public group")
 
 
 class AccreateuserAuthenticatedUserTest(_CyverseCoreTestCase):
@@ -270,9 +267,12 @@ class AccreateuserAuthenticatedUserTest(_CyverseCoreTestCase):
         if not self.verify_msg_logged(msg):
             self.fail("cyverse_logic_acCreateUser not called")
 
-    @unittest.skip("not implemented")
     def test_user_created(self):
         """Test that a user is created"""
+        try:
+            self.irods.users.get(self._USERNAME)
+        except UserDoesNotExist:
+            self.fail("user wasn't created")
 
     @unittest.skip("not implemented")
     def test_user_in_public(self):
@@ -311,29 +311,21 @@ class Acdatadeletepolicy(_CyverseCoreTestCase):
             self.fail("cyverse_logic_acDataDeletePolicy not called")
 
 
-class Acdeletecollbyadminifpresent(_CyverseCoreTestCase):
-    """Tests of acDeleteCollByAdminIfPresent"""
-
-    _TEST_USER = 'test_acDeleteCollByAdminIfPresent'
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.ensure_user_exists(self._TEST_USER)
-        self.ensure_user_absent(self._TEST_USER)
+class AcdeleteuserTest(_CyverseCoreTestCase):
+    """Tests of acDeleteUser"""
 
     def test_cyverse_logic(self):
         """Verify that the cyverse_logic version of this PEP is called"""
-        if not self.verify_msg_logged("cyverse_logic_acDeleteCollByAdminIfPresent"):
-            self.fail("cyverse_logic_acDeleteCollByAdminIfPresent not called")
-
-    def test_home_deleted(self):
-        """Verify that the home collection was deleted"""
-        if self.irods.collections.exists(iRODSPath(self.irods.zone, 'home', self._TEST_USER)):
-            self.fail("the home collection wasn't deleted")
+        user = "user"
+        self.ensure_user_exists(user)
+        self.irods.users.remove(user)
+        msg = f"cyverse_logic_acDeleteUser({self.irods.username}, {self.irods.zone}, {user})"
+        if not self.verify_msg_logged(msg):
+            self.fail("cyverse_logic_acDeleteUser not called")
 
     @unittest.skip("not implemented")
-    def test_trash_deleted(self):
-        """Verify that the trash collection was deleted"""
+    def test_user_deleted(self):
+        """Verify that the user was deleted"""
 
 
 class Acpreconnect(_CyverseCoreTestCase):

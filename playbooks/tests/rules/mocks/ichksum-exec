@@ -11,3 +11,5 @@ main() {
 	printf 'ickksum-exec %s called\n' "$*" >&2
 	return 1
 }
+
+main "$@"

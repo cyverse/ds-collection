@@ -9,6 +9,7 @@
 from os import path
 import unittest
 
+from irods.exception import EXEC_CMD_ERROR
 from irods.path import iRODSPath
 
 import test_rules
@@ -209,11 +210,16 @@ class TestChksumrepl(IrodsTestCase):
             if 'ickksum-exec' in line:
                 self.fail("ichksum was called when the replica had a checksum")
 
-    @unittest.skip("not implemented")
     def test_repl_missing_chksum(self):
         """
         Verify that if the replica is missing a checksum, ichksum is called
         """
+        try:
+            self._call_chksum_repl()
+        except EXEC_CMD_ERROR as e:
+            if 'ickksum-exec' in str(e):
+                return
+        self.fail("ichksum wasn't called when the replica was missing a checksum")
 
     def _call_chksum_repl(self):
         test_rules.clear_rods_log()
@@ -221,12 +227,13 @@ class TestChksumrepl(IrodsTestCase):
         self.exec_rule(self.mk_rule(rule_src), IrodsType.NONE)
 
 
+@test_rules.unimplemented
+class TestNeedschecksum(IrodsTestCase):
+    """Tests of _cyverse_logic_needsChecksum"""
+
+
 class TestChecksums(IrodsTestCase):
     """Tests of checksum logic"""
-
-    @unittest.skip("not implemented")
-    def test_needschecksum(self):
-        """Test _cyverse_logic_needsChecksum"""
 
     @unittest.skip("not implemented")
     def test_schedchksumrepl(self):
@@ -261,8 +268,8 @@ class TestPrivateCyVerseLogic(IrodsTestCase):
         """Test private rodsadmin group permissions rule logic"""
 
     @unittest.skip("not implemented")
-    def test_user_creation(self):
-        """Test private user creation logic"""
+    def test_admin_collection_operations(self):
+        """Test private admin collection operation logic"""
 
 
 class TestAcpostprocformodifyavumetadataGeneralProcessable(IrodsTestCase):
@@ -372,8 +379,8 @@ class TestStaticPeps(IrodsTestCase):
         """Test cyverse_logic_acPostProcForCollCreate"""
 
     @unittest.skip("not implemented")
-    def test_acdeletecollbyadminifpresent(self):
-        """Test cyverse_logic_acDeleteCollByAdminIfPresent"""
+    def test_acdeleteuser(self):
+        """Test cyverse_logic_acDeleteUser"""
 
     @unittest.skip("not implemented")
     def test_acpreprocforrmcoll(self):
