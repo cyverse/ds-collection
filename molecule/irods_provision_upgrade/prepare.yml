@@ -1,0 +1,7 @@
+---
+- name: Prepare | provision the starting release
+  hosts: all
+  roles:
+    - role: cyverse.ds.irods_provision
+      vars:
+        irods_provision_version: "{{ irods_version }}"

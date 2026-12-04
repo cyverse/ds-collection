@@ -16,12 +16,13 @@ test Data Store roles with molecule
 Options:
  -h, --help                     show help and exit
  -v, --irods-version <version>  install iRODS <version> instead of 4.3.1 in the
-                                irods_cfg scenarios
+                                irods_cfg and irods_provision scenarios
 
 Environment Variables:
  DOCKER_HOST            the Docker daemon for molecule to use, default the
                         endpoint of the current Docker context
- IRODS_UPGRADE_VERSION  the iRODS release irods_cfg_upgrade upgrades to,
+ IRODS_UPGRADE_VERSION  the iRODS release irods_cfg_upgrade and
+                        irods_provision_upgrade upgrade to,
                         default 4.3.4; it has to be later than the installed
                         release
  IRODS_VERSION          the iRODS release to install, as with

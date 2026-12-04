@@ -1,0 +1,132 @@
+---
+- name: RedHat | install iRODS package repository signing key
+  ansible.builtin.rpm_key:
+    key: https://packages.irods.org/irods-signing-key.asc
+
+- name: RedHat | install iRODS repository
+  ansible.builtin.get_url:
+    url: https://packages.irods.org/renci-irods.yum.repo
+    dest: /etc/yum.repos.d/renci-irods.yum.repo
+    mode: u+r
+
+- name: RedHat | force import of GPG key
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      if ! resp="$(yum --assumeyes updateinfo)"; then
+        exit 1
+      fi
+      if [[ "$resp" =~ irods-signing-key ]]; then
+        echo changed
+      fi
+  register: _irods_provision_gpg_resp
+  changed_when: _irods_provision_gpg_resp.stdout == 'changed'
+
+- name: RedHat | remove outdated irods package lock version
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -o errexit -o pipefail
+      # dnf lists locks as NAME-0:VERSION-RELEASE.*. playbooks/tests/irods_provision.yml and
+      # molecule/_irods_provision_shared/verify.yml check real lock lines against copies of this
+      # pattern, so keep the three in step.
+      lock_pattern='^(irods-.+)-0:([0-9]+\.[0-9]+\.[0-9]+)[.-]'
+      readarray -t irods_locks < <(yum versionlock list | sed --quiet '/^irods-/p')
+      for lock in "${irods_locks[@]}"; do
+        if ! [[ "$lock" =~ $lock_pattern ]]; then
+          continue
+        fi
+        pkg="${BASH_REMATCH[1]}"
+        ver="${BASH_REMATCH[2]}"
+        if [[ "$ver" != '{{ irods_provision_version }}' ]]; then
+          if ! yum versionlock delete "$pkg" > /dev/null; then
+            printf 'Failed to remove lock for %s\n' "$pkg" >&2
+          fi
+          echo changed
+        fi
+      done
+  register: _irods_provision_resp
+  changed_when: _irods_provision_resp.stdout is regex('^changed')
+
+- name: RedHat | lock irods packages to required version
+# XXX - yum_versionlock version 10.6.0 will not lock packages that are not installed unlike the
+# `yum versionlock` command
+#           community.general.yum_versionlock:
+#             name:
+#               - irods-icommands-{{ irods_provision_version }}
+#               # only while _irods_provision_netcdf_supported
+#               - irods-netcdf-client_modules-{{ irods_provision_version }}.*
+#               - irods-netcdf-icommands-{{ irods_provision_version }}.*
+#               - irods-netcdf-server_modules-{{ irods_provision_version }}.*
+#               - irods-resource-plugin-s3-{{ irods_provision_version }}.*
+#               - irods-runtime-{{ irods_provision_version }}
+#               - irods-server-{{ irods_provision_version }}
+#             state: present
+  ansible.builtin.command: yum versionlock add {{ item }}
+  register: _irods_provision_resp
+  changed_when: _irods_provision_resp.stdout is regex('Adding versionlock on')
+  loop: >-
+    {{
+      ['irods-*-' ~ irods_provision_version]
+        + (['irods-netcdf-*-' ~ irods_provision_version ~ '.*']
+          if _irods_provision_netcdf_supported else [])
+        + ['irods-resource-*-' ~ irods_provision_version ~ '.*'] }}
+  tags: skip_ansible_lint
+# XXX - ^^^
+
+- name: RedHat | install chkconfig
+  when: _irods_provision_chkconfig_required
+  block:
+    - name: RedHat | check the init script directory
+      ansible.builtin.stat:
+        path: /etc/init.d
+      register: _irods_provision_init_d
+
+    # Without chkconfig, an older irods-server creates /etc/init.d as a directory, but the
+    # chkconfig package installs it as a symbolic link to rc.d/init.d, so it can't install.
+    - name: RedHat | move init scripts to where chkconfig expects them
+      when: >-
+        _irods_provision_init_d.stat.exists
+        and _irods_provision_init_d.stat.isdir
+        and not _irods_provision_init_d.stat.islnk
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -o errexit
+          shopt -s dotglob nullglob
+          mkdir --parents /etc/rc.d/init.d
+          for script in /etc/init.d/*; do
+            if [[ -e /etc/rc.d/init.d/"$(basename "$script")" ]]; then
+              printf '%s is also in /etc/rc.d/init.d; resolve it by hand\n' "$script" >&2
+              exit 1
+            fi
+            mv "$script" /etc/rc.d/init.d/
+          done
+          rmdir /etc/init.d
+          ln --symbolic rc.d/init.d /etc/init.d
+      changed_when: true
+
+    - name: RedHat | install chkconfig package
+      ansible.builtin.package:
+        name: chkconfig
+        state: present
+
+# The modules require their own iRODS release, so they would block the upgrade.
+- name: RedHat | remove the NetCDF modules
+  when: not _irods_provision_netcdf_supported
+  ansible.builtin.package:
+    name: "{{ _irods_provision_netcdf_packages }}"
+    state: absent
+  notify: irods_provision restart iRODS
+
+# The RPM irods-server needs irods-icommands but doesn't declare it as a dependency.
+- name: RedHat | install iRODS server
+  ansible.builtin.package:
+    name:
+      - irods-icommands-{{ irods_provision_version }}
+      - irods-server-{{ irods_provision_version }}
+    state: present
+
+- name: RedHat | install OS specific required packages
+  ansible.builtin.package:
+    name: uuidd

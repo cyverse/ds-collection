@@ -1,0 +1,52 @@
+---
+- name: Ubuntu | install iRODS package repository signing key
+  ansible.builtin.apt_key:
+    url: https://packages.irods.org/irods-signing-key.asc
+
+- name: Ubuntu | install iRODS repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/renci-irods.list
+    mode: u+rw
+    content: |
+      deb [arch=amd64] https://packages.irods.org/apt/ {{ ansible_lsb.codename }} main
+
+- name: Ubuntu | update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+  tags:
+    - molecule-idempotence-notest
+    - non_idempotent
+
+- name: Ubuntu | lock iRODS packages to required version
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/irods
+    mode: u+rw
+    content: |
+      Package: irods-resource-*
+      Pin: version {{ irods_provision_version }}.*
+      Pin-Priority: 1001
+
+      Package: irods-*
+      Pin: version {{ irods_provision_version }}-*
+      Pin-Priority: 1001
+
+# The modules require their own iRODS release, so they would block the upgrade.
+- name: Ubuntu | remove the NetCDF modules
+  when: not _irods_provision_netcdf_supported
+  ansible.builtin.apt:
+    name: "{{ _irods_provision_netcdf_packages }}"
+    state: absent
+  notify: irods_provision restart iRODS
+
+# With the version, an installed irods-server is upgraded to it.
+- name: Ubuntu | install iRODS server
+  ansible.builtin.apt:
+    name: irods-server={{ irods_provision_version }}-*
+    state: present
+
+- name: Ubuntu | install OS specific required packages
+  ansible.builtin.package:
+    name:
+      - debianutils
+      - uuid-runtime
+    state: present

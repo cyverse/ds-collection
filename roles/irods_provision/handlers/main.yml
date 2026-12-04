@@ -1,0 +1,9 @@
+---
+- name: Restart iRODS
+  listen: irods_provision restart iRODS
+  when: irods_provision_restart_allowed
+  become: true
+  become_user: "{{ irods_provision_service_account_name }}"
+  cyverse.ds.irods_ctl:
+    state: restarted_if_running
+    test_log: "{{ irods_provision_test_log }}"
