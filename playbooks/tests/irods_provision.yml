@@ -52,7 +52,8 @@
                 + _irods_netcdf_installed_packages
                 + ['irods-resource-plugin-s3', 'irods-runtime', 'irods-server'] }}
 
-        # irods_provision.yml removes a stale lock only if its line matches this copy of its pattern.
+        # The irods_provision role removes a stale lock only if its line matches this copy of its
+        # pattern.
         - name: RedHat | test irods package locks match the stale lock pattern
           ansible.builtin.shell:
             executable: /bin/bash

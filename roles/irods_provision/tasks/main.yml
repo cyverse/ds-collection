@@ -1,0 +1,31 @@
+---
+- name: Provision RedHat family
+  when: ansible_os_family == 'RedHat'
+  ansible.builtin.import_tasks: redhat.yml
+
+- name: Provision Ubuntu
+  when: ansible_distribution == 'Ubuntu'
+  ansible.builtin.import_tasks: ubuntu.yml
+
+- name: Install optional iRODS modules
+  ansible.builtin.package:
+    name: "{{ item }}"
+    state: present
+  notify: irods_provision restart iRODS
+  loop: "{{ _irods_provision_netcdf_installed_packages + ['irods-resource-plugin-s3'] }}"
+
+- name: Create service group
+  ansible.builtin.group:
+    name: "{{ irods_provision_service_group_name }}"
+    system: true
+
+- name: Create service account
+  ansible.builtin.user:
+    name: "{{ irods_provision_service_account_name }}"
+    system: true
+    home: /var/lib/irods
+    createhome: true
+    group: "{{ irods_provision_service_group_name }}"
+    groups: tty
+    shell: /bin/bash
+    comment: iRODS Administrator

@@ -1,0 +1,9 @@
+---
+irods_provision_restart_allowed: false
+
+irods_provision_service_account_name: irods
+irods_provision_service_group_name: "{{ irods_provision_service_account_name }}"
+
+irods_provision_test_log: false
+
+irods_provision_version: 4.3.1

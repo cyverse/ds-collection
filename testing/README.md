@@ -137,7 +137,7 @@ testing/test-molecule haproxy irods_cfg_upgrade    # the named scenarios
 testing/test-molecule -v 4.3.4 irods_cfg_update    # on another iRODS release
 ```
 
-The `irods_cfg` scenarios install iRODS 4.3.1 unless `-v/--irods-version` or `IRODS_VERSION` names another release, and `irods_cfg_client` validates against that release's client schema. `irods_cfg_upgrade` starts from that release and upgrades to `IRODS_UPGRADE_VERSION`, default 4.3.4, and fails if that isn't later. Running molecule directly honors the same variables.
+The `irods_cfg` and `irods_provision` scenarios install iRODS 4.3.1 unless `-v/--irods-version` or `IRODS_VERSION` names another release, and `irods_cfg_client` validates against that release's client schema. `irods_cfg_upgrade` and `irods_provision_upgrade` start from that release and upgrade to `IRODS_UPGRADE_VERSION`, default 4.3.4, and fail if that isn't later. `irods_provision` runs on Alma 9 and Ubuntu 22.04; `irods_provision_upgrade` runs on Alma 9, where the upgrade removes stale package locks and the NetCDF modules and installs chkconfig. Running molecule directly honors the same variables.
 
 It runs each scenario even when an earlier one fails, prints a summary, and exits nonzero if any failed. Along the way, it does the following.
 

@@ -1,0 +1,23 @@
+---
+driver:
+  name: docker
+platforms:
+  - name: alma9
+    image: alma9-irods-provision
+    pre_build_image: false
+    dockerfile: ../_irods_provision_shared/alma9.dockerfile
+  - name: ubuntu2204
+    image: ubuntu2204-irods-provision
+    pre_build_image: false
+    dockerfile: ../_irods_provision_shared/ubuntu2204.dockerfile
+provisioner:
+  name: ansible
+  config_options:
+    defaults:
+      remote_tmp: /tmp
+  inventory:
+    hosts:
+      all:
+        vars:
+          ansible_python_interpreter: /usr/bin/python3
+          irods_provision_version: ${IRODS_VERSION:-4.3.1}
