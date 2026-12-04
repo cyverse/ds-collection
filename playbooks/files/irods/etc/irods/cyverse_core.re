@@ -39,34 +39,25 @@
 
 # POLICY
 
-# This rule administratively creates a collection, e.g., creating a home
-# collection when a user is created. It ensures all collection creation policies
-# are applied to then newly created collection.
-#
-# Parameters:
-#  ParColl    the absolute path to the parent of the collection being created
-#  ChildColl  the name of the collection being created
+# This rule handles policy related to user creation.
 #
 # Session Variables:
+#  otherUserName
+#  otherUserType
 #  userNameClient
 #  rodsZoneClient
 #
-# Error Codes:
-#  -43000 (SYS_NO_RCAT_SERVER_ERR)
-#  -160000 (SYS_SERVICE_ROLE_NOT_SUPPORTED)
-#
-acCreateCollByAdmin(*ParColl, *ChildColl) {
-	msiCreateCollByAdmin(*ParColl, *ChildColl);
-	cyverse_logic_acCreateCollByAdmin(*ParColl, *ChildColl, $userNameClient, $rodsZoneClient);
-}
+acCreateUser {
+	acPreProcForCreateUser;
+	msiCreateUser ::: msiRollback;
 
-# This rule administrative creates a user's home and trash collections.
-#
-# Session Variables:
-#  otherUserType
-#
-acCreateUserZoneCollections {
-	on ($otherUserType == 'rodsgroup') {}
+	if ($otherUserName != 'anonymous' && $otherUserType != 'rodsgroup') {
+		cyverse_logic_acCreateUser($userNameClient, $rodsZoneClient, $otherUserName) ::: msiRollback;
+		msiAddUserToGroup('public') ::: msiRollback;
+	}
+
+	msiCommit;
+	acPostProcForCreateUser;
 }
 
 # This rule applies the project specific data delete policies.
@@ -78,30 +69,19 @@ acDataDeletePolicy {
 	cyverse_logic_acDataDeletePolicy($objPath);
 }
 
-# This rule applies the collection delete polices for a home or trash collection
-# being administratively deleted. This rule overrides the
-# acDeleteCollByAdminIfPresent rule in core.re. It is called indirectly by the
-# acDeleteUser PEP through the corresponding rule in core.re.
-#
-# Parameters:
-#  ParColl    (string) the absolute path to the parent collection of the
-#             collection being deleted
-#  ChildColl  (string) the name of collection being deleted
+# This rule handles policy related to user deletion.
 #
 # Session Variables:
-#  rodsZoneClient
+#  otherUserName
 #  userNameClient
+#  rodsZoneClient
 #
-acDeleteCollByAdminIfPresent(*ParColl, *ChildColl) {
-	*status = errormsg(
-		cyverse_logic_acDeleteCollByAdminIfPresent(*ParColl, *ChildColl, $userNameClient, $rodsZoneClient),
-		*msg );
-	if (*status < 0) { writeLine('serverLog', *msg); }
-
-	*status = errormsg(msiDeleteCollByAdmin(*ParColl, *ChildColl), *msg);
-	if (*status != 0 && *status != -808000) {
-		failmsg(*status, *msg);
-	}
+acDeleteUser {
+	acPreProcForDeleteUser;
+	cyverse_logic_acDeleteUser($userNameClient, $rodsZoneClient, $otherUserName) ::: msiRollback;
+	msiDeleteUser ::: msiRollback;
+	msiCommit;
+	acPostProcForDeleteUser;
 }
 
 # This rule returns the connection encryption policy to a connection being

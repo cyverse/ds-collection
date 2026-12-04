@@ -984,7 +984,7 @@ cyverse_logic_chksumRepl(*DataId, *ReplNum) {
 		*admArg = execCmdArg('-M');
 		*forceArg = execCmdArg('-f');
 		*replFlagArg = execCmdArg('-n');
-		*replNumArg = execCmdArg(*ReplNum);
+		*replNumArg = execCmdArg(str(*ReplNum));
 		*dataArg = execCmdArg(*dataPath);
 		*argStr = '*admArg *forceArg *replFlagArg *replNumArg *dataArg';
 		*status = errormsg(msiExecCmd('ichksum-exec', *argStr, '', '', '', *resp), *err);
@@ -1579,6 +1579,29 @@ _cyverse_logic_setAdmPerm(*Path) {
 
 
 #
+# ADMIN COLLECTION OPERATIONS
+#
+
+_cyverse_logic_handleAdmCollCreate(*Coll, *AdmName, *AdmZone) {
+	*perm = _cyverse_logic_resolveAdmPerm(*Coll);
+	msiSetACL('default', 'admin:*perm', 'rodsadmin', *Coll);
+
+	*uuid = '';
+	_cyverse_logic_ensureUUID(cyverse_COLL, *Coll, *AdmName, *AdmZone, *uuid);
+
+	_cyverse_logic_sendCollAdd(*uuid, *Coll, *AdmName, *AdmZone);
+}
+
+
+_cyverse_logic_handleAdmCollDelete(*Coll, *AdmName, *AdmZone) {
+	*uuid = _cyverse_logic_getCollUUID(*path);
+
+	if (*uuid != '') {
+		_cyverse_logic_sendEntityRm(cyverse_COLL, *uuid, *Coll, *AdmName, *AdmZone);
+	}
+}
+
+#
 # STATIC PEPS
 #
 
@@ -1606,11 +1629,6 @@ cyverse_logic_acPreProcForModifyAccessControl(*RecurseFlag, *Perm, *Username, *Z
 		}
 	}
 }
-
-
-#
-# STATIC PEPS
-#
 
 # This sends a collection or data-object ACL modification message for the
 # updated object.
@@ -1939,29 +1957,25 @@ cyverse_logic_acPostProcForModifyAVUMetadata(
 	}
 }
 
-# This rule sets the rodsadmin group permission of a collection when a
-# collection is created by an administrative means, i.e. iadmin mkuser. It also
-# assigns a UUID and pushes a collection.add message into the irods exchange.
+# This rule ensures that a new user gets home and trash collections. The new
+# collections will have the rodsadmin group as an owner and UUIDs. A
+# collection.add message will be published to the irods exchange.
 #
 # Parameters:
-#  ParCollPath     (string) the absolute path to the parent of the collection
-#                  being created
-#  CollName        (string) the name of the collection being created
-#  ClientUsername  (string) the client user performing the modification
-#  ClientZone      (string) the authentication zone for the client user
+#  UserNameClient  (string) the of the admin user creating the new user.
+#  RodsZoneClient  (string) the zone of the admin user
+#  OtherUserName   (string) the name of the user being created
 #
-cyverse_logic_acCreateCollByAdmin(*ParCollPath, *CollName, *ClientUsername, *ClientZone) {
-	*coll = *ParCollPath ++ '/' ++ *CollName;
-	*perm = _cyverse_logic_resolveAdmPerm(*coll);
+cyverse_logic_acCreateUser(*UserNameClient, *RodsZoneClient, *OtherUserName) {
+	*home = '/' ++ cyverse_ZONE ++ '/home';
+	acCreateCollByAdmin(*home, *OtherUserName);
+	_cyverse_logic_handleAdmCollCreate(
+		*home ++ '/' ++ *OtherUserName, *UserNameClient, *RodsZoneClient );
 
-	*err = errormsg(msiSetACL('default', 'admin:*perm', 'rodsadmin', *coll), *msg);
-	if (*err < 0) {
-		writeLine('serverLog', *msg);
-	}
-
-	*uuid = '';
-	_cyverse_logic_ensureUUID(cyverse_COLL, *coll, *ClientUsername, *ClientZone, *uuid);
-	_cyverse_logic_sendCollAdd(*uuid, *coll, *ClientUsername, *ClientZone);
+	*trash = '/' ++ cyverse_ZONE ++ '/trash/home';
+	acCreateCollByAdmin(*trash, *OtherUserName);
+	_cyverse_logic_handleAdmCollCreate(
+		*trash ++ '/' ++ *OtherUserName, *UserNameClient, *RodsZoneClient );
 }
 
 # This rule makes the admin owner of any created collection. It also assigns a
@@ -1985,22 +1999,25 @@ cyverse_logic_acPostProcForCollCreate(*CollPath, *ClientUsername, *ClientZone) {
 	_cyverse_logic_sendCollAdd(*uuid, *CollPath, *ClientUsername, *ClientZone);
 }
 
-# This rule pushes a collection.rm message into the irods exchange.
+# This rule ensures that when a user is being deleted that their home and trash
+# collections are deleted. A collection.rm message will be published for each
+# collection.
 #
 # Parameters:
-#  ParCollPath     (string) the absolute path to the parent collection of the
-#                  collection being deleted
-#  CollName        (string) the name of collection being deleted
-#  ClientUsername  (string) the client user performing the modification
-#  ClientZone      (string) the authentication zone for the client user
+#  UserNameClient  (string) the of the admin user deleting the user.
+#  RodsZoneClient  (string) the zone of the admin user
+#  OtherUserName   (string) the name of the user being deleted
 #
-cyverse_logic_acDeleteCollByAdminIfPresent(*ParCollPath, *CollName, *ClientUsername, *ClientZone) {
-	*path = *ParCollPath ++ '/' ++ *CollName;
-	*uuid = _cyverse_logic_getCollUUID(*path);
+cyverse_logic_acDeleteUser(*UserNameClient, *RodsZoneClient, *OtherUserName) {
+	*trash = '/' ++ *RodsZoneClient ++ '/trash/home';
+	acDeleteCollByAdminIfPresent(*trash, *OtherUserName);
+	_cyverse_logic_handleAdmCollDelete(
+		*trash ++ '/' ++ *OtherUserName, *UserNameClient, *RodsZoneClient );
 
-	if (*uuid != '') {
-		_cyverse_logic_sendEntityRm(cyverse_COLL, *uuid, *path, *ClientUsername, *ClientZone);
-	}
+	*home = '/' ++ *RodsZoneClient ++ '/home';
+	acDeleteCollByAdminIfPresent(*home, *OtherUserName);
+	_cyverse_logic_handleAdmCollDelete(
+		*home ++ '/' ++ *OtherUserName, *UserNameClient, *RodsZoneClient );
 }
 
 # This rule stores the name UUID of a collection that is about to be deleted for
