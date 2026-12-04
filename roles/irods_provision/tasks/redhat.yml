@@ -130,3 +130,4 @@
 - name: RedHat | install OS specific required packages
   ansible.builtin.package:
     name: uuidd
+    state: present

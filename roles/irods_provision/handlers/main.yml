@@ -1,5 +1,5 @@
 ---
-- name: Restart iRODS
+- name: Restart iRODS after provisioning
   listen: irods_provision restart iRODS
   when: irods_provision_restart_allowed
   become: true

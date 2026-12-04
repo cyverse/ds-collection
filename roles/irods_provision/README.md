@@ -30,7 +30,7 @@ Variable                               | Default                                
 
 ## Restarting iRODS
 
-Tasks that change iRODS packages notify the `irods_provision restart iRODS` handler topic. The role's own handler restarts a running server only when `irods_provision_restart_allowed` is true. A play that needs to restart servers in a particular order, such as stopping catalog service consumers before restarting the providers, can leave the flag false and add its own handler that listens on the topic.
+Adding or removing the NetCDF modules or the S3 resource plugin notifies the `irods_provision restart iRODS` handler topic. Installing or upgrading irods-server doesn't, since an upgrade is expected to stop the server first. The role's own handler restarts a running server only when `irods_provision_restart_allowed` is true. A play that needs to restart servers in a particular order, such as stopping catalog service consumers before restarting the providers, can leave the flag false and add its own handler that listens on the topic.
 
 ## Example Playbook
 
