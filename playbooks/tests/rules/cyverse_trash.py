@@ -192,7 +192,7 @@ class CyverseTrashApiDataObjPutPostTest(IrodsTestCase):
     def test_data_in_trash(self):
         """Verify that data object uploaded to trash has timestamp AVU"""
         obj_path = '/testing/trash/home/rods/obj'
-        self.put_empty(obj_path)
+        self.assertTrue(self.put_empty(obj_path), "upload failed")
         if 'ipc::trash_timestamp' not in self.irods.data_objects.get(obj_path).metadata:
             self.fail("data didn't receive trash timestamp")
         self.irods.data_objects.unlink(obj_path, force=True)
@@ -200,7 +200,7 @@ class CyverseTrashApiDataObjPutPostTest(IrodsTestCase):
     def test_data_not_in_trash(self):
         """Verify that data object uploaded outside of trash has timestamp AVU"""
         obj_path = '/testing/home/rods/obj'
-        self.put_empty(obj_path)
+        self.assertTrue(self.put_empty(obj_path), "upload failed")
         if 'ipc::trash_timestamp' in self.irods.data_objects.get(obj_path).metadata:
             self.fail("data received trash timestamp")
         self.irods.data_objects.unlink(obj_path, force=True)

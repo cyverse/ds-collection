@@ -57,10 +57,10 @@ class CyverseEnvTest(IrodsTestCase):
         self.fn_test('cyverse_IS_CATALOG_PROVIDER', [], IrodsVal.boolean(True))
 
     def test_iscatalogprovider_catalogconsumer(self):
-        """test cyverse_IS_CATALOG_PROVIDER is true for a catalog consumer"""
+        """test cyverse_IS_CATALOG_PROVIDER is false for a catalog consumer"""
         rule = f"""
             remote(
-                "dstesting-consumer_configured_centos-1.dstesting_default", "{self.irods.zone}"
+                "dstesting-consumer_configured-1.dstesting_default", "{self.irods.zone}"
             ) {"{"}
                 writeLine('stdout', if cyverse_IS_CATALOG_PROVIDER then 'true' else 'false');
             {"}"}

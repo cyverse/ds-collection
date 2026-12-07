@@ -289,6 +289,38 @@ pep_api_reg_data_obj_pre(*Instance, *Comm, *DataObjInfo, *OUT_DATA_OBJ_INFO) {
 	}
 }
 
+# The `rcStructFileExtract` API is vulnerable to raw packstruct payloads that
+# can extract submitted files to any location with write permission on the iRODS
+# Server. This blocks the API call for users that aren't proxying through a
+# rodsadmin account.
+#
+# This can be removed after upgrading to 5.1.1.
+#
+# Parameters:
+#  Instance          (string) unused
+#  Comm              (`KeyValuePair_PI`) information related to the session
+#  StructFileOprInp  (`KeyValuePair_PI`) unused
+#
+# Error Codes:
+#  -169000 (SYS_NOT_ALLOWED)
+#
+pep_api_struct_file_extract_pre(*Instance, *Comm, *StructFileOprInp) {
+	*proxyUser = *Comm.proxy_user_name;
+	*proxyZone = *Comm.proxy_rods_zone;
+
+	foreach(*row in SELECT USER_TYPE where USER_NAME = '*proxyUser' and USER_ZONE = '*proxyZone') {
+		*userType= *row.USER_TYPE;
+	}
+
+	if ("rodsadmin" != *userType) {
+		*msg = 'pep_api_struct_file_extract_pre: prevented [*proxyUser#*proxyZone] from directly'
+			++ ' extracting a structfile';
+
+		writeLine('serverLog', *msg);
+		failmsg(-169000, 'rcStructFileExtract is not allowed');  # SYS_NOT_ALLOWED
+	}
+}
+
 # There is a security hole that allows a user to retrieve sensitive information
 # from and iRODS server. This rule blocks downloading subfiles.
 #

@@ -6,7 +6,7 @@
 
 """Tests of cve.re rule logic."""
 
-from os import path
+from os import defpath, environ, path
 from pathlib import Path
 import subprocess
 import tarfile
@@ -21,7 +21,7 @@ from irods.column import Like
 from irods.data_object import iRODSDataObject
 from irods.exception import (
     CAT_NO_ACCESS_PERMISSION, CATALOG_ALREADY_HAS_ITEM_BY_THAT_NAME, CUT_ACTION_PROCESSED_ERR,
-    iRODSException, SYS_NOT_ALLOWED)
+    SYS_NOT_ALLOWED)
 from irods.message import (
     GenQueryResponse, GenQueryResponseColumn, IntegerProperty, iRODSMessage, LongProperty, Message,
     RodsHostAddress, StringProperty, StringStringMap, SubmessageProperty, UserAdminRequest)
@@ -80,31 +80,35 @@ class _TarTest(_CveTest):
 
     def mk_safe_tar(self) -> iRODSPath:
         """Create a safe tar file"""
-        file = NamedTemporaryFile(delete=False)
-        file.close()
-        with tarfile.open(self._tar_file, "w") as tar:
-            tar.add(file.name)
-        self.irods.data_objects.put(self._tar_file, self.test_data)
-        self._tar_file.unlink()
+        try:
+            with NamedTemporaryFile() as file, tarfile.open(self._tar_file, "w") as tar:
+                tar.add(file.name)
+            self.irods.data_objects.put(self._tar_file, self.test_data)
+        finally:
+            self._tar_file.unlink(missing_ok=True)
         return self.test_data
 
     def mk_unsafe_tar(self) -> iRODSPath:
         """Create an unsafe tar file"""
         msiexeccmd_bin = Path('/var/lib/irods/msiExecCmd_bin')
+        created_dir = not msiexeccmd_bin.exists()
         msiexeccmd_bin.mkdir(exist_ok=True)
         file = msiexeccmd_bin.joinpath("TestIsUnsafeTar")
-        file.touch()
-        subprocess.run(
-            f"tar --absolute-names --create --file={self._tar_file} {file}",
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            shell=True,
-            check=True,
-            encoding='utf-8')
-        file.unlink()
-        msiexeccmd_bin.rmdir()
-        self.irods.data_objects.put(self._tar_file, self.test_data)
-        self._tar_file.unlink()
+        try:
+            file.touch()
+            subprocess.run(
+                f"tar --absolute-names --create --file={self._tar_file} {file}",
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                shell=True,
+                check=True,
+                encoding='utf-8')
+            self.irods.data_objects.put(self._tar_file, self.test_data)
+        finally:
+            self._tar_file.unlink(missing_ok=True)
+            file.unlink(missing_ok=True)
+            if created_dir:
+                msiexeccmd_bin.rmdir()
         return self.test_data
 
 
@@ -391,24 +395,24 @@ class PepApiDataObjPutPreTestP(_CveTest):
 
     def setUp(self):
         super().setUp()
-        file = NamedTemporaryFile(delete=False)
-        file.close()
         self.update_rulebase([('cyverse_core.re', 'mocks/cyverse_core.re')])
-        iput = f"""
-            echo '{test_rules.IRODS_PASSWORD}' \
-                | iput -p /var/lib/irods/tmp_file '{file.name}' '{self.test_data}'
-        """
-        resp = subprocess.run(
-            iput,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            shell=True,
-            check=False,
-            encoding='utf-8')
+        with NamedTemporaryFile() as file:
+            iput = f"""
+                echo '{test_rules.IRODS_PASSWORD}' \
+                    | iput -p /var/lib/irods/tmp_file '{file.name}' '{self.test_data}'
+            """
+            resp = subprocess.run(
+                iput,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                shell=True,
+                check=False,
+                encoding='utf-8')
         self._iput_resp = resp.returncode
 
     def tearDown(self):
         self.update_rulebase([('cyverse_core.re', '../../files/irods/etc/irods/cyverse_core.re')])
+        self.ensure_obj_absent(self.test_data)
         super().tearDown()
 
     @unittest.skipIf(
@@ -446,15 +450,12 @@ class PepApiDataObjPutPreTestNoP(_CveTest):
 
     def __init__(self, method: str):
         super().__init__(method)
-        self._iput_resp = None
+        self._uploaded = False
 
     def setUp(self):
         super().setUp()
         self.update_rulebase([('cyverse_core.re', 'mocks/cyverse_core.re')])
-        try:
-            self.put_empty(self.test_data)
-        except iRODSException as e:
-            self._iput_resp = e
+        self._uploaded = self.put_empty(self.test_data)
 
     def tearDown(self):
         self.update_rulebase([('cyverse_core.re', '../../files/irods/etc/irods/cyverse_core.re')])
@@ -462,13 +463,13 @@ class PepApiDataObjPutPreTestNoP(_CveTest):
         super().tearDown()
 
     def test_upload_exists(self):
-        """Verify that no upload happened"""
+        """Verify that the upload happened"""
         if not self.irods.data_objects.exists(self.test_data):
             self.fail("The file wasn't uploaded")
 
     def test_upload_succeeded(self):
-        """Verify that a upload command succeeded"""
-        if self._iput_resp:
+        """Verify that the upload command succeeded"""
+        if not self._uploaded:
             self.fail("upload failed")
 
     def test_cyversecore_called(self):
@@ -707,22 +708,25 @@ class TestPepApiRegDataObjDirectConsumerPut(IrodsTestCase):
         self.ensure_user_exists(username, password=password)
         obj_path = iRODSPath(self.irods.zone, "home", username, "obj")
         try:
-            with NamedTemporaryFile(delete=False) as file:
-                file.close()
+            with NamedTemporaryFile() as file:
                 csc_env = {
-                    "IRODS_HOST": "dstesting-consumer_configured_centos-1.dstesting_default",
+                    "IRODS_HOST": "dstesting-consumer_configured-1.dstesting_default",
                     "IRODS_PORT": "1247",
                     "IRODS_ZONE_NAME": self.irods.zone,
                     "IRODS_USER_NAME": username,
+                    # Only PATH, since HOME would let iput read the tester's rods credentials
+                    "PATH": environ.get("PATH", defpath),
                 }
-                subprocess.run(
+                resp = subprocess.run(
                     f"echo '{password}' | iput '{file.name}' '{obj_path}'",
                     env=csc_env,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     shell=True,
-                    check=True,
+                    check=False,
                     encoding='utf-8')
+            if resp.returncode != 0:
+                self.fail(f"iput to the catalog consumer failed: {resp.stderr}")
             if not self.irods.data_objects.exists(obj_path):
                 self.fail("Put to catalog consumer was blocked")
         finally:
@@ -871,6 +875,82 @@ class _SpecCollMsg(Message):
     cacheDir = StringProperty()
     cacheDirty = IntegerProperty()
     replNum = IntegerProperty()
+
+
+class _StructFileOprInp(Message):
+
+    _name = "StructFileOprInp_PI"
+
+    addr = SubmessageProperty(RodsHostAddress)
+    oprType = IntegerProperty()
+    flags = IntegerProperty()
+    specColl = SubmessageProperty(_SpecCollMsg)
+    KeyValPair_PI = SubmessageProperty(StringStringMap)
+
+
+class TestPepApiStructFileExtractPre(IrodsTestCase):
+    """Tests of pep_api_struct_file_extract_pre"""
+
+    def _mk_request(self):
+        msg = _StructFileOprInp(
+            addr=RodsHostAddress(hostAddr='', rodsZone='', port=0, dummyInt=0),
+            oprType=0,
+            flags=0,
+            specColl=_SpecCollMsg(
+                collClass=0,
+                type=0,
+                collection='',
+                objPath='',
+                resource='',
+                rescHier='',
+                phyPath='',
+                cacheDir='',
+                cacheDirty=0,
+                replNum=0,
+            ),
+            KeyValPair_PI=StringStringMap(),
+        )
+        return iRODSMessage(
+            'RODS_API_REQ',  # type: ignore
+            msg=msg,
+            int_info=api_number.api_number['STRUCT_FILE_EXTRACT_AN'],
+        )
+
+    def test_rodsadmin_allowed(self):
+        """Verify that a rodsadmin can extract submitted files"""
+        request = self._mk_request()
+        with self.irods.pool.get_connection() as conn:  # type: ignore
+            conn.send(request)
+            try:
+                conn.recv()
+            except SYS_NOT_ALLOWED:
+                self.fail('rcStructFileExtract was blocked for rodsadmin')
+            except Exception:
+                pass
+
+    def test_rodsuser_blocked(self):
+        """Verify that a rodsuser cannot extract submitted files"""
+        username = 'struct_file_extract_test'
+        password = 'password'
+        self.ensure_user_exists(username, password=password)
+        try:
+            request = self._mk_request()
+            with iRODSSession(
+                host=self.irods.host,
+                port=self.irods.port,
+                zone=self.irods.zone,
+                user=username,
+                password=password,
+            ) as user_session:
+                with user_session.pool.get_connection() as conn:  # type: ignore
+                    conn.send(request)
+                    try:
+                        conn.recv()
+                        self.fail('rcStructFileExtract was allowed for rodsuser')
+                    except SYS_NOT_ALLOWED:
+                        pass
+        finally:
+            self.ensure_user_absent(username)
 
 
 class _SubFile(Message):
