@@ -877,6 +877,82 @@ class _SpecCollMsg(Message):
     replNum = IntegerProperty()
 
 
+class _StructFileOprInp(Message):
+
+    _name = "StructFileOprInp_PI"
+
+    addr = SubmessageProperty(RodsHostAddress)
+    oprType = IntegerProperty()
+    flags = IntegerProperty()
+    specColl = SubmessageProperty(_SpecCollMsg)
+    KeyValPair_PI = SubmessageProperty(StringStringMap)
+
+
+class TestPepApiStructFileExtractPre(IrodsTestCase):
+    """Tests of pep_api_struct_file_extract_pre"""
+
+    def _mk_request(self):
+        msg = _StructFileOprInp(
+            addr=RodsHostAddress(hostAddr='', rodsZone='', port=0, dummyInt=0),
+            oprType=0,
+            flags=0,
+            specColl=_SpecCollMsg(
+                collClass=0,
+                type=0,
+                collection='',
+                objPath='',
+                resource='',
+                rescHier='',
+                phyPath='',
+                cacheDir='',
+                cacheDirty=0,
+                replNum=0,
+            ),
+            KeyValPair_PI=StringStringMap(),
+        )
+        return iRODSMessage(
+            'RODS_API_REQ',  # type: ignore
+            msg=msg,
+            int_info=api_number.api_number['STRUCT_FILE_EXTRACT_AN'],
+        )
+
+    def test_rodsadmin_allowed(self):
+        """Verify that a rodsadmin can extract submitted files"""
+        request = self._mk_request()
+        with self.irods.pool.get_connection() as conn:  # type: ignore
+            conn.send(request)
+            try:
+                conn.recv()
+            except SYS_NOT_ALLOWED:
+                self.fail('rcStructFileExtract was blocked for rodsadmin')
+            except Exception:
+                pass
+
+    def test_rodsuser_blocked(self):
+        """Verify that a rodsuser cannot extract submitted files"""
+        username = 'struct_file_extract_test'
+        password = 'password'
+        self.ensure_user_exists(username, password=password)
+        try:
+            request = self._mk_request()
+            with iRODSSession(
+                host=self.irods.host,
+                port=self.irods.port,
+                zone=self.irods.zone,
+                user=username,
+                password=password,
+            ) as user_session:
+                with user_session.pool.get_connection() as conn:  # type: ignore
+                    conn.send(request)
+                    try:
+                        conn.recv()
+                        self.fail('rcStructFileExtract was allowed for rodsuser')
+                    except SYS_NOT_ALLOWED:
+                        pass
+        finally:
+            self.ensure_user_absent(username)
+
+
 class _SubFile(Message):
 
     _name = "SubFile_PI"
