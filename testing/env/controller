@@ -360,9 +360,12 @@ save_snapshot()
   local tag="$1"
 
   local service
+  # The service script doesn't stop rsyslogd. Its PID file would make the image's rsyslogd refuse
+  # to start whenever another process has that PID, and the service script with it.
   for service in "${SnapshotIrodsServices[@]}"
   do
     docker exec "$ENV_NAME"-"$service"-1 /service.sh stop
+    docker exec "$ENV_NAME"-"$service"-1 rm --force /var/run/rsyslogd.pid
   done
 
   # The postgresql unit returns before its clusters stop, so a snapshot would need recovery.
