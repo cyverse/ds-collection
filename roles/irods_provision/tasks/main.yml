@@ -1,11 +1,14 @@
 ---
-- name: Provision RedHat family
-  when: ansible_os_family == 'RedHat'
-  ansible.builtin.import_tasks: redhat.yml
+- name: Check the host is in the RedHat family
+  ansible.builtin.assert:
+    that: ansible_os_family == 'RedHat'
+    fail_msg: >-
+      The role provisions iRODS only on the RedHat family, not {{ ansible_distribution }}. Native
+      iRODS servers no longer run on Ubuntu; run a resource server on Ubuntu in a container with
+      irods_resource_container.yml.
 
-- name: Provision Ubuntu
-  when: ansible_distribution == 'Ubuntu'
-  ansible.builtin.import_tasks: ubuntu.yml
+- name: Provision RedHat family
+  ansible.builtin.import_tasks: redhat.yml
 
 - name: Install optional iRODS modules
   ansible.builtin.package:

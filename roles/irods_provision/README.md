@@ -5,16 +5,16 @@ This role installs an iRODS server's packages and creates its service account. I
 It does the following.
 
 * It installs the iRODS package repository and its signing key.
-* It locks the iRODS packages to `irods_provision_version`, removing locks for other releases on the RedHat family and pinning them on Ubuntu.
+* It locks the iRODS packages to `irods_provision_version`, removing locks for other releases.
 * It installs irods-server, the iCommands, the S3 resource plugin, and, before iRODS 4.3.2, the NetCDF modules. From 4.3.2 on, it removes the NetCDF modules, since they would block an upgrade.
-* On the RedHat family from 4.3.2 on, it installs chkconfig, which irods-server requires, first moving any init scripts an older irods-server left in an `/etc/init.d` directory.
+* From 4.3.2 on, it installs chkconfig, which irods-server requires, first moving any init scripts an older irods-server left in an `/etc/init.d` directory.
 * It creates the service group and account.
 
 Given a later `irods_provision_version`, it upgrades the installed packages.
 
 ## Requirements
 
-An EL 8 or 9 or Ubuntu host with iRODS 4.3 packages available. On the RedHat family, the dnf versionlock plugin has to be installed. The molecule scenarios test it with 4.3.1 and 4.3.4.
+An EL 8 or 9 host with iRODS 4.3 packages available and the dnf versionlock plugin installed. The role fails on any other OS family. Native iRODS servers no longer run on Ubuntu; `irods_resource_container.yml` runs Ubuntu resource servers in containers. The molecule scenarios test it with 4.3.1 and 4.3.4.
 
 ## Role Variables
 

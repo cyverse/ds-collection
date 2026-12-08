@@ -6,10 +6,6 @@ platforms:
     image: alma9-irods-provision
     pre_build_image: false
     dockerfile: ../_irods_provision_shared/alma9.dockerfile
-  - name: ubuntu2204
-    image: ubuntu2204-irods-provision
-    pre_build_image: false
-    dockerfile: ../_irods_provision_shared/ubuntu2204.dockerfile
 provisioner:
   name: ansible
   config_options:
