@@ -18,7 +18,7 @@
 
 
 - name: Reboot changed nodes
-  when: result is changed and _infra_reboot_on_pkg_change
+  when: result is changed and _infra_reboot_on_pkg_change | bool
   ansible.builtin.import_playbook: infra_reboot.yml
   tags:
     - non_idempotent

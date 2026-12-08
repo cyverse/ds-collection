@@ -485,8 +485,7 @@ class IrodsTestCase(TestCase):
 
     def put_empty(self, irods_path: str) -> bool:
         """Create an empty file and upload to iRODS using iput"""
-        with NamedTemporaryFile(delete=False) as file:
-            file.close()
+        with NamedTemporaryFile() as file:
             try:
                 subprocess.run(f"iput '{file.name}' '{irods_path}'", shell=True, check=True)
             except CalledProcessError:
