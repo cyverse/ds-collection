@@ -2,6 +2,7 @@
 #
 # Helpers for the package cache, the volumes the test environment's containers keep their package
 # manager caches in between environments. testing/env/package-cache.yml declares the volumes.
+# Callers of package_cache::remove must source docker_volume.sh first.
 #
 # Environment Variables:
 #  ENV_NAME       the test environment's name, from testing/config.inc
@@ -19,20 +20,10 @@ package_cache::enabled() {
 # Deletes the package cache's volumes, so the next environment downloads its packages and
 # repository metadata afresh.
 # Output:
-#  the name of each volume deleted, and an error if a running environment is using one
+#  the name of each volume deleted, and an error if any can't be deleted
 package_cache::remove() {
-	# The name filter matches any part of a name, so other environments' volumes could match too.
-	local volumes
-	readarray -t volumes < <(
-		docker volume ls --quiet --filter name="$ENV_NAME"-pkgcache- \
-			| grep --extended-regexp "^$ENV_NAME-pkgcache-" )
-
-	if [[ -z "${volumes-}" ]]; then
-		return 0
-	fi
-
-	if ! docker volume rm "${volumes[@]}"; then
-		printf 'Some package cache volumes are in use; stop the test environment first\n' >&2
+	if ! docker_volume::remove_matching "^$ENV_NAME-pkgcache-"; then
+		printf "Couldn't delete the package cache. If Docker says a volume is in use, stop the test environment first.\n" >&2
 		return 1
 	fi
 }

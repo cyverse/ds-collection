@@ -216,14 +216,24 @@ create_docker_volumes()
 
   if package_cache::enabled
   then
+    local declared
+    if ! declared="$(compose config --volumes)"
+    then
+      printf "Couldn't list the package cache volumes package-cache.yml declares\n" >&2
+      return 1
+    fi
+
+    local volumes
+    readarray -t volumes <<< "$declared"
+
     local volume
-    while read -r volume
+    for volume in "${volumes[@]}"
     do
       if [[ "$volume" == pkgcache-* ]]
       then
         docker volume create "$ENV_NAME"-"$volume" > /dev/null
       fi
-    done < <(compose config --volumes)
+    done
   fi
 }
 

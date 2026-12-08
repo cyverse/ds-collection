@@ -35,6 +35,8 @@ readonly EXEC_NAME TESTING_DIR
 
 #shellcheck source=testing/config.inc
 source "$TESTING_DIR"/config.inc
+#shellcheck source=testing/docker_volume.sh
+source "$TESTING_DIR"/docker_volume.sh
 #shellcheck source=testing/package_cache.sh
 source "$TESTING_DIR"/package_cache.sh
 

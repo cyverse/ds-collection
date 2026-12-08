@@ -10,6 +10,8 @@
 # Deletes the environment's docker images, the volumes the containerized
 # resource server hosts keep Docker's storage in, and the package cache.
 
+#shellcheck source=testing/docker_volume.sh
+. "$(dirname "$(readlink -f "$0")")"/../docker_volume.sh
 #shellcheck source=testing/package_cache.sh
 . "$(dirname "$(readlink -f "$0")")"/../package_cache.sh
 
@@ -47,15 +49,8 @@ main()
     docker rmi "${bases[@]}"
   fi
 
-  # The name filter matches any part of a name, so other environments' volumes could match too.
-  local volumes
-  readarray -t volumes < <(
-    docker volume ls --quiet --filter name="$ENV_NAME"-consumer_containerized_ \
-      | grep --extended-regexp "^$ENV_NAME-consumer_containerized_[^-]+-(containerd|docker)\$" )
-
-  if [[ -n "${volumes-}" ]]; then
-    docker volume rm "${volumes[@]}"
-  fi
+  docker_volume::remove_matching \
+    "^$ENV_NAME-consumer_containerized_[^-]+-(containerd|docker)\$"
 
   package_cache::remove
 }
