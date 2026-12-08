@@ -18,6 +18,9 @@ Options:
  -P, --playbook <playbook>    the name of the playbook to test
  -S, --setup <playbooks>      a comma-separated list of playbook to be run, in
                               order, prior to the playbook under test
+ -f, --from-setup             start the environment from the setup snapshot
+                              --save-setup saved for the iRODS release, or
+                              upgrade, instead of running setup playbooks
  -h, --help                   show help and exit
  -i, --inspect                after running the playbook, open a shell that
                               allows manual inspection of the configuration
@@ -26,7 +29,9 @@ Options:
                               be expanded in that output.
  -s, --save-setup             instead of testing a playbook, save the
                               environment the setup playbooks configured as
-                              the setup snapshot, which SETUP_SNAPSHOT starts
+                              the setup snapshot, replacing any earlier one.
+                              Delete it with 'testing/env/controller
+                              testing/config.inc remove-setup'.
  -u, --upgrade-from <version>
                               start the configured iRODS servers on iRODS
                               <version>, then upgrade them with
@@ -60,10 +65,6 @@ Environment Variables:
                      takes precedence
  PACKAGE_CACHE       0 runs the environments without the package cache, which
                      testing/clean-package-cache deletes
- SETUP_SNAPSHOT      when set, start the environment from the setup snapshot
-                     of the iRODS release, or upgrade, instead of a fresh one.
-                     Delete the snapshot with
-                     'testing/env/controller testing/config.inc remove-setup'.
 EOF
 }
 
@@ -95,6 +96,7 @@ source "$Cfg"
 
 main() {
 	declare -A opts=(
+		[from]=''
 		[help]=''
 		[inspect]=''
 		[inventory]="$DefaultHosts"
@@ -136,6 +138,14 @@ main() {
 		printf '%s needs --setup and no --playbook\n' --save-setup >&2
 		exit_with_help
 	fi
+
+	if [[ -n "${opts[from]}" && ( -n "${opts[save]}" || -n "${opts[setup]}" ) ]]
+	then
+		printf '%s takes neither --setup nor --save-setup\n' --from-setup >&2
+		exit_with_help
+	fi
+
+	export SETUP_SNAPSHOT="${opts[from]}"
 
 	if [[ -n "${opts[inspect]}" && ! -t 0 ]]
 	then
@@ -209,6 +219,10 @@ resolve_opts() {
 	while true
 	do
 		case "$1" in
+			-f|--from-setup)
+				printf -v "$optsVar"'[from]' from
+				shift 1
+				;;
 			-h|--help)
 				eval "$optsVar"[help]=help
 				shift 1
@@ -262,12 +276,6 @@ do_run() {
 	local setup="$5"
 	local playbook="$6"
 
-	# The snapshot to save builds on a fresh environment, not an earlier one.
-	if [[ -n "$save" ]]
-	then
-		export SETUP_SNAPSHOT=''
-	fi
-
 	if ! "$TestingDir"/env/controller "$Cfg" start
 	then
 		"$TestingDir"/env/controller "$Cfg" stop
@@ -300,8 +308,8 @@ parse_cmd_line() {
 	local opts
 	opts="$(\
 		portability::getopt \
-			hiI:P:pS:su:v: \
-			help,inspect,inventory:,irods-version:,playbook:,pretty,save-setup,setup:,to-version:,upgrade-from: \
+			fhiI:P:pS:su:v: \
+			from-setup,help,inspect,inventory:,irods-version:,playbook:,pretty,save-setup,setup:,to-version:,upgrade-from: \
 			"$ExecName" \
 			"$@" )"
 

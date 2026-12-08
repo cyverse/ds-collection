@@ -88,7 +88,9 @@ portability::require_bash 4
 
 readonly CFG="$TESTING_DIR"/config.inc
 
-# Whether the run made the setup snapshot and the upgrade snapshot
+# Whether the run tried to make the setup snapshot, whether it succeeded, and whether the run made
+# the upgrade snapshot
+SetupAttempted=''
 SetupSnapshot=''
 UpgradeSnapshot=''
 
@@ -179,6 +181,10 @@ main() {
 		esac
 	done
 
+	# Only the tests test-all starts from the setup snapshot may use it, not ones that inherit the
+	# controller's variable.
+	unset SETUP_SNAPSHOT
+
 	if ! irods_version::check || ! irods_version::check_upgrade; then
 		exit_with_help
 	fi
@@ -235,8 +241,11 @@ main() {
 
 	trap remove_snapshots EXIT
 
-	if (( $(count_shared_setup "${tests[@]}") > 1 )) && make_setup_snapshot "$output"; then
-		SetupSnapshot=made
+	if (( $(count_shared_setup "${tests[@]}") > 1 )); then
+		SetupAttempted=attempted
+		if make_setup_snapshot "$output"; then
+			SetupSnapshot=made
+		fi
 	fi
 
 	local failed=()
@@ -312,13 +321,15 @@ make_setup_snapshot() {
 }
 
 
+# A failed setup can still have saved its images, and a failed removal doesn't keep the other
+# snapshot from being removed.
 remove_snapshots() {
-	if [[ -n "$SetupSnapshot" ]]; then
-		"$TESTING_DIR"/env/controller "$CFG" remove-setup
+	if [[ -n "$SetupAttempted" ]] && ! "$TESTING_DIR"/env/controller "$CFG" remove-setup; then
+		printf "Couldn't delete the setup snapshot\n" >&2
 	fi
 
-	if [[ -n "$UpgradeSnapshot" ]]; then
-		"$TESTING_DIR"/env/controller "$CFG" remove-snapshot
+	if [[ -n "$UpgradeSnapshot" ]] && ! "$TESTING_DIR"/env/controller "$CFG" remove-snapshot; then
+		printf "Couldn't delete the upgrade snapshot\n" >&2
 	fi
 }
 
@@ -402,14 +413,13 @@ run_test() {
 			if [[ -n "${PLAYBOOK_INVENTORIES[$name]-}" ]]; then
 				opts+=(-I "${PLAYBOOK_INVENTORIES[$name]}")
 			fi
-			local setupSnapshot=''
 			if [[ -n "$SetupSnapshot" && "${PLAYBOOK_SETUPS[$name]-}" == "$SHARED_SETUP" ]]; then
-				setupSnapshot=1
+				opts+=(--from-setup)
 			elif [[ -n "${PLAYBOOK_SETUPS[$name]-}" ]]; then
 				opts+=(-S "${PLAYBOOK_SETUPS[$name]}")
 			fi
 
-			SETUP_SNAPSHOT="$setupSnapshot" "$TESTING_DIR"/test-playbook "${opts[@]}" < /dev/null
+			"$TESTING_DIR"/test-playbook "${opts[@]}" < /dev/null
 			;;
 		plugin/*)
 			name="${test#plugin/}"

@@ -54,11 +54,11 @@ Before testing, the tester waits for every host to accept SSH connections, and f
 
 Tests can be defined for a given playbook. They should be placed in a playbook with the same name inside the `playbooks/tests` folder.
 
-`test-playbook --save-setup` runs only the setup playbooks, then saves the iRODS servers and DBMS they configure as the setup snapshot, images tagged `<version>-setup`, or `<from>-to-<to>-setup` with `--upgrade-from`. With the `SETUP_SNAPSHOT` environment variable set, `test-playbook` starts the environment from that snapshot instead of a fresh one, so a test can skip its setup playbooks while you iterate on it. There's one setup snapshot per release, whatever setup made it. `testing/env/controller testing/config.inc remove-setup` deletes it, and `testing/env/clean` deletes it with the other images.
+`test-playbook --save-setup` runs only the setup playbooks, then saves the iRODS servers and DBMS they configure as the setup snapshot, images tagged `<version>-setup`, or `<from>-to-<to>-setup` with `--upgrade-from`. `test-playbook --from-setup` starts the environment from that snapshot instead of a fresh one, so a test can skip its setup playbooks while you iterate on it. There's one setup snapshot per release, whatever setup made it, and `test-all` replaces it and deletes it when it runs the tests that share a setup. `testing/env/controller testing/config.inc remove-setup` deletes it, and `testing/env/clean` deletes it with the other images. The unconfigured consumer's image changed for the snapshot, so if yours was built before it, run `testing/build` first; otherwise the consumer never starts iRODS from the snapshot.
 
 ```bash
 testing/test-playbook -I hosts-unconfigured-consumer -S irods_runtime_init,irods_resource_server --save-setup
-SETUP_SNAPSHOT=1 testing/test-playbook -I hosts-unconfigured-consumer -P avra_usage
+testing/test-playbook -I hosts-unconfigured-consumer -P avra_usage --from-setup
 ```
 
 `test-playbook --irods-version <version>`, or the `IRODS_VERSION` environment variable, runs the configured iRODS servers on another iRODS release, such as 4.3.4, and passes it to the setup playbooks, the playbook under test, and its tests as `irods_version`. Tests that check an iRODS version should compare against `_irods_version` from `playbooks/group_vars/all/irods.yml`, not a literal release.

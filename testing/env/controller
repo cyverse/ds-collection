@@ -70,7 +70,7 @@ readonly SnapshotServices=(dbms_configured "${SnapshotIrodsServices[@]}")
 readonly ContainerizedServices=(
   consumer_containerized_alma consumer_containerized_alma9 consumer_containerized_ubuntu )
 
-# Whether snapshot saved all of its images
+# Whether snapshot or save-setup saved all of its images
 SnapshotSaved=''
 
 # The compose files given after the action
@@ -155,7 +155,7 @@ start()
 
   if [ -n "${SETUP_SNAPSHOT-}" ]
   then
-    start_snapshot "$(setup_tag)" "${upArgs[@]}"
+    start_snapshot "$(setup_tag)" 'test-playbook --save-setup saves it' "${upArgs[@]}"
     return
   fi
 
@@ -168,7 +168,7 @@ start()
 
   if [ -n "${IRODS_UPGRADE_SNAPSHOT-}" ]
   then
-    start_snapshot "$(snapshot_tag)" "${upArgs[@]}"
+    start_snapshot "$(snapshot_tag)" 'controller snapshot saves it' "${upArgs[@]}"
     return
   fi
 
@@ -281,11 +281,13 @@ remove_nested_containers()
 # Runs a snapshot's images.
 # Input:
 #  $1   the snapshot's tag
-#  $2+  compose's arguments for starting the environment
+#  $2   how to make the snapshot, for the error when it's missing
+#  $3+  compose's arguments for starting the environment
 start_snapshot()
 {
   local tag="$1"
-  shift
+  local maker="$2"
+  shift 2
 
   local images
   readarray -t images < <(snapshot_images "$tag")
@@ -293,7 +295,8 @@ start_snapshot()
   # Without the images, compose would build fresh images under the snapshot's tag.
   if ! docker image inspect "${images[@]}" > /dev/null 2>&1
   then
-    printf 'There is no snapshot tagged %s\n' "$tag" >&2
+    printf 'There is no snapshot tagged %s, probably because it was never saved or was deleted; %s\n' \
+      "$tag" "$maker" >&2
     return 1
   fi
 
@@ -378,6 +381,7 @@ save_snapshot()
 }
 
 
+# Removing a snapshot that doesn't exist succeeds.
 # Input:
 #  $1  the snapshot's tag
 remove_snapshot()
@@ -386,7 +390,15 @@ remove_snapshot()
 
   local images
   readarray -t images < <(snapshot_images "$tag")
-  docker image rm --force "${images[@]}" > /dev/null
+
+  local image
+  for image in "${images[@]}"
+  do
+    if docker image inspect "$image" > /dev/null 2>&1
+    then
+      docker image rm --force "$image" > /dev/null
+    fi
+  done
 }
 
 
