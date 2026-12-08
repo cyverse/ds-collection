@@ -26,6 +26,12 @@
 # creates them if they're missing, and stop removes the containers those hosts'
 # Docker daemons have but leaves the volumes.
 #
+# Unless PACKAGE_CACHE is 0, the containers keep their package manager caches in
+# volumes that outlive the environment too, through package-cache.yml, so that
+# each test reuses the packages and repository metadata earlier tests
+# downloaded. start creates the volumes if they're missing, and clean and
+# testing/clean-package-cache delete them.
+#
 # snapshot starts the environment upgraded from IRODS_UPGRADE_FROM, saves the
 # configured iRODS servers and DBMS as images tagged with the upgrade, and
 # stops the environment. remove-snapshot deletes those images.
@@ -42,6 +48,8 @@ readonly ExecName COLLECTION_DIR
 . "$(dirname "$ExecName")"/../data_store_env.sh
 #shellcheck source=testing/irods_version.sh
 . "$(dirname "$ExecName")"/../irods_version.sh
+#shellcheck source=testing/package_cache.sh
+. "$(dirname "$ExecName")"/../package_cache.sh
 
 # The configured iRODS services a snapshot saves, in the order they're stopped
 readonly SnapshotIrodsServices=(consumer_configured provider_configured)
@@ -89,6 +97,10 @@ main()
   . "$cfg"
 
   Overrides=("$@")
+  if package_cache::enabled
+  then
+    Overrides+=("$(dirname "$ExecName")"/package-cache.yml)
+  fi
 
   if [ "$action" != stop ] && ! { irods_version::check && irods_version::check_upgrade; }
   then
@@ -201,6 +213,28 @@ create_docker_volumes()
       docker volume create "$ENV_NAME"-"$service"-"$store" > /dev/null
     done
   done
+
+  if package_cache::enabled
+  then
+    local declared
+    if ! declared="$(compose config --volumes)"
+    then
+      printf "Couldn't list the package cache volumes package-cache.yml declares\n" >&2
+      return 1
+    fi
+
+    local volumes
+    readarray -t volumes <<< "$declared"
+
+    local volume
+    for volume in "${volumes[@]}"
+    do
+      if [[ "$volume" == pkgcache-* ]]
+      then
+        docker volume create "$ENV_NAME"-"$volume" > /dev/null
+      fi
+    done
+  fi
 }
 
 

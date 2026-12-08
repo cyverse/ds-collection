@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+#
+# © 2026 The Arizona Board of Regents on behalf of The University of Arizona.
+# For license information, see https://cyverse.org/license.
+
+help() {
+	cat <<EOF
+
+$EXEC_NAME
+
+Usage:
+$EXEC_NAME [options]
+
+deletes the test environment's package cache
+
+Options:
+ -h, --help  show help and exit
+
+Summary:
+The test environment's containers keep their dnf and apt caches in volumes that
+outlive each environment, so a test reuses the packages and repository metadata
+earlier tests downloaded. This deletes those volumes, so the next environment
+downloads everything afresh, e.g., to pick up a package a repository published
+since its cached metadata was fetched. Stop any running test environment first.
+Set PACKAGE_CACHE=0 to run the tests without the cache instead.
+EOF
+}
+
+
+set -o errexit -o nounset -o pipefail
+
+EXEC_NAME="$(readlink -f "$0")"
+TESTING_DIR="$(dirname "$EXEC_NAME")"
+readonly EXEC_NAME TESTING_DIR
+
+#shellcheck source=testing/config.inc
+source "$TESTING_DIR"/config.inc
+#shellcheck source=testing/docker_volume.sh
+source "$TESTING_DIR"/docker_volume.sh
+#shellcheck source=testing/package_cache.sh
+source "$TESTING_DIR"/package_cache.sh
+
+
+main() {
+	case "${1-}" in
+		'')
+			package_cache::remove
+			;;
+		-h|--help)
+			help
+			;;
+		*)
+			help >&2
+			return 1
+			;;
+	esac
+}
+
+
+main "$@"
