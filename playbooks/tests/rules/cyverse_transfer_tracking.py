@@ -77,11 +77,17 @@ class TestAddtransferFailure(_AddtransferTest):
     def __init__(self, methodName: str) -> None:
         super().__init__(methodName)
         self._cwd = path.dirname(__file__)
+        self._failed = False
 
     def setUp(self):
         super().setUp()
         mock_at_path = path.join(self._cwd, 'mocks/add-transfer')
         self.scp.put(mock_at_path, '/var/lib/irods/msiExecCmd_bin')
+        test_rules.clear_rods_log()
+        try:
+            self.exec_addtransfer(self.rodsuser, 'in', 5)
+        except iRODSException:
+            self._failed = True
 
     def tearDown(self):
         real_at_path = path.join(
@@ -91,21 +97,14 @@ class TestAddtransferFailure(_AddtransferTest):
 
     def test_failure(self):
         """Verify that failure is handled correctly"""
-        try:
-            self.exec_addtransfer(self.rodsuser, 'in', 5)
-            self.fail("failure didn't return a failure status code")
-        except iRODSException:
-            pass
+        self.assertTrue(self._failed, "failure didn't return a failure status code")
 
     def test_log_msg(self):
         """Verify that a message is logged"""
-        try:
-            self.exec_addtransfer(self.rodsuser, 'in', 5)
-        except iRODSException:
-            for line in self.tail_rods_log():
-                if 'add-transfer failed:' in line:
-                    return
-        self.fail("failure didn't log message")
+        for line in self.tail_rods_log():
+            if "add-transfer failed" in line:
+                return
+        self.fail("failure didn't log a message")
 
 
 class TestAddtransferSuccess(_AddtransferTest):

@@ -36,7 +36,7 @@ cyverse_transfer_tracking_api_bulk_data_obj_put_post(*Instance, *Comm, *BulkOpIn
 	# NB: iRODS int type has a max value of 2147483647. Adding 1 to this results
 	#     in -2147483648. To prevent this, if a file has a value larger than 9
 	#     digits, record the file as an individual transfer. Also, if the
-	#     cummulative volume i	 parallel s in danger of exceeding the maximum int value,
+	#     cummulative volume is in danger of exceeding the maximum int value,
 	#     record the current cummulative volume as an individual transfer and
 	#     reset the total.
 	*maxDigits = 9;
