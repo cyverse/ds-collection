@@ -135,7 +135,7 @@ main() {
 
 	# The controller prepares the environment, before any upgrade, so that the
 	# tests check the rule bases an upgrade leaves, not freshly deployed ones.
-	PREPARE_DATA_STORE=1 IRODS_UPGRADE_SNAPSHOT='' "$TESTING_DIR"/env/controller "$CFG" start
+	PREPARE_DATA_STORE=1 IRODS_UPGRADE_SNAPSHOT='' SETUP_SNAPSHOT='' "$TESTING_DIR"/env/controller "$CFG" start
 
 	restart_in_test_mode
 

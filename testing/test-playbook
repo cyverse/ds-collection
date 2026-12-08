@@ -24,6 +24,9 @@ Options:
                               files, vaults, and logs
  -p, --pretty                 more information will be output and newlines will
                               be expanded in that output.
+ -s, --save-setup             instead of testing a playbook, save the
+                              environment the setup playbooks configured as
+                              the setup snapshot, which SETUP_SNAPSHOT starts
  -u, --upgrade-from <version>
                               start the configured iRODS servers on iRODS
                               <version>, then upgrade them with
@@ -57,6 +60,10 @@ Environment Variables:
                      takes precedence
  PACKAGE_CACHE       0 runs the environments without the package cache, which
                      testing/clean-package-cache deletes
+ SETUP_SNAPSHOT      when set, start the environment from the setup snapshot
+                     of the iRODS release, or upgrade, instead of a fresh one.
+                     Delete the snapshot with
+                     'testing/env/controller testing/config.inc remove-setup'.
 EOF
 }
 
@@ -93,6 +100,7 @@ main() {
 		[inventory]="$DefaultHosts"
 		[playbook]=''
 		[pretty]=''
+		[save]=''
 		[setup]=''
 		[upgrade]=''
 		[version]='' )
@@ -123,6 +131,12 @@ main() {
 		exit_with_help
 	fi
 
+	if [[ -n "${opts[save]}" && ( -z "${opts[setup]}" || -n "${opts[playbook]}" ) ]]
+	then
+		printf '%s needs --setup and no --playbook\n' --save-setup >&2
+		exit_with_help
+	fi
+
 	if [[ -n "${opts[inspect]}" && ! -t 0 ]]
 	then
 		printf 'Inspection needs a terminal\n' >&2
@@ -144,13 +158,13 @@ main() {
 		# The upgrade test checks the upgrade itself, not a snapshot of it.
 		if [[ "$playbook" == irods_upgrade.yml ]]
 		then
-			export PREPARE_DATA_STORE=1 IRODS_UPGRADE_SNAPSHOT=''
+			export PREPARE_DATA_STORE=1 IRODS_UPGRADE_SNAPSHOT='' SETUP_SNAPSHOT=''
 		fi
 
 		# The container test upgrades the containerized servers, which a snapshot doesn't hold.
 		if [[ "$playbook" == irods_resource_container.yml ]]
 		then
-			export PREPARE_CONTAINERS=1 IRODS_UPGRADE_SNAPSHOT=''
+			export PREPARE_CONTAINERS=1 IRODS_UPGRADE_SNAPSHOT='' SETUP_SNAPSHOT=''
 		fi
 	fi
 
@@ -177,6 +191,7 @@ main() {
 	do_run \
 		"${opts[inspect]}" \
 		"${opts[pretty]}" \
+		"${opts[save]}" \
 		"${opts[inventory]}" \
 		"${setup-}" \
 		"${playbook-}"
@@ -214,6 +229,10 @@ resolve_opts() {
 				eval "$optsVar"'[pretty]=pretty'
 				shift 1
 				;;
+			-s|--save-setup)
+				printf -v "$optsVar"'[save]' save
+				shift 1
+				;;
 			-S|--setup)
 				eval "$optsVar""[setup]='$2'"
 				shift 2
@@ -238,9 +257,16 @@ resolve_opts() {
 do_run() {
 	local doInspect="$1"
 	local pretty="$2"
-	local hosts="$3"
-	local setup="$4"
-	local playbook="$5"
+	local save="$3"
+	local hosts="$4"
+	local setup="$5"
+	local playbook="$6"
+
+	# The snapshot to save builds on a fresh environment, not an earlier one.
+	if [[ -n "$save" ]]
+	then
+		export SETUP_SNAPSHOT=''
+	fi
 
 	if ! "$TestingDir"/env/controller "$Cfg" start
 	then
@@ -252,6 +278,9 @@ do_run() {
 	if ! \
 		"$TestingDir"/ansible-tester/run \
 			"$doInspect" "$pretty" '' "$hosts" "$CollectionDir" "$setup" "$playbook"
+	then
+		rc=1
+	elif [[ -n "$save" ]] && ! "$TestingDir"/env/controller "$Cfg" save-setup
 	then
 		rc=1
 	fi
@@ -271,8 +300,8 @@ parse_cmd_line() {
 	local opts
 	opts="$(\
 		portability::getopt \
-			hiI:P:pS:u:v: \
-			help,inspect,inventory:,irods-version:,playbook:,pretty,setup:,to-version:,upgrade-from: \
+			hiI:P:pS:su:v: \
+			help,inspect,inventory:,irods-version:,playbook:,pretty,save-setup,setup:,to-version:,upgrade-from: \
 			"$ExecName" \
 			"$@" )"
 

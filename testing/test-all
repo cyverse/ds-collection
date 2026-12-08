@@ -59,6 +59,11 @@ every plugin's test with hosts-configured, through test-plugin, and the iRODS
 rule tests, through test-rules. It also tests the containerized resource
 servers' image, through test-rs-image, which needs no environment. It doesn't
 need a terminal, so it can run from a CI job.
+
+When at least two of the tests need the setup several playbook tests share, it
+runs that setup once first, writing its output to <dir>/setup.log, and saves
+the environment as a snapshot those tests start from. If the setup fails, each
+of them runs the setup itself.
 EOF
 }
 
@@ -83,6 +88,10 @@ portability::require_bash 4
 
 readonly CFG="$TESTING_DIR"/config.inc
 
+# Whether the run made the setup snapshot and the upgrade snapshot
+SetupSnapshot=''
+UpgradeSnapshot=''
+
 # The inventories of the playbook tests that don't use test-playbook's default,
 # hosts-all, which includes hosts nothing has provisioned
 declare -A -r PLAYBOOK_INVENTORIES=(
@@ -105,19 +114,24 @@ declare -A -r PLAYBOOK_INVENTORIES=(
 	[ncems_usage]=hosts-unconfigured-consumer
 	[pire_usage]=hosts-unconfigured-consumer )
 
+# The setup several playbook tests share, which a snapshot saves so that each starts from it, and
+# the inventory they all use
+readonly SHARED_SETUP=irods_runtime_init,irods_resource_server
+readonly SHARED_SETUP_INVENTORY=hosts-unconfigured-consumer
+
 # The setup playbooks of the playbook tests that need any. irods_resource_server
 # needs the rodsadmin group, and the free-space test the others share checks the
 # avra and pire resources, which only the unconfigured consumer defines. The
 # start and stop tests install their services, then put them in the opposite
 # state, so that their checks can fail.
 declare -A -r PLAYBOOK_SETUPS=(
-	[avra_usage]='irods_runtime_init,irods_resource_server'
-	[esiil_usage]='irods_runtime_init,irods_resource_server'
-	[irods_free_space]='irods_runtime_init,irods_resource_server'
+	[avra_usage]="$SHARED_SETUP"
+	[esiil_usage]="$SHARED_SETUP"
+	[irods_free_space]="$SHARED_SETUP"
 	[irods_resource_server]=irods_runtime_init
-	[irods_storage_resources]='irods_runtime_init,irods_resource_server'
-	[ncems_usage]='irods_runtime_init,irods_resource_server'
-	[pire_usage]='irods_runtime_init,irods_resource_server'
+	[irods_storage_resources]="$SHARED_SETUP"
+	[ncems_usage]="$SHARED_SETUP"
+	[pire_usage]="$SHARED_SETUP"
 	[sftp_start]='sftp,sftp_stop'
 	[sftp_stop]='sftp,sftp_start'
 	[webdav_start]='webdav,webdav_stop'
@@ -178,6 +192,15 @@ main() {
 		fi
 	done
 
+	for playbook in "${!PLAYBOOK_SETUPS[@]}"; do
+		if [[ "${PLAYBOOK_SETUPS[$playbook]}" == "$SHARED_SETUP" \
+			&& "${PLAYBOOK_INVENTORIES[$playbook]-}" != "$SHARED_SETUP_INVENTORY" ]]; then
+			printf 'The setup snapshot needs %s to use the %s inventory\n' \
+				"$playbook" "$SHARED_SETUP_INVENTORY" >&2
+			exit 1
+		fi
+	done
+
 	local known
 	readarray -t known < <(list_tests)
 
@@ -206,8 +229,14 @@ main() {
 			return 1
 		fi
 
-		trap remove_upgrade_snapshot EXIT
+		UpgradeSnapshot=made
 		export IRODS_UPGRADE_SNAPSHOT=1
+	fi
+
+	trap remove_snapshots EXIT
+
+	if (( $(count_shared_setup "${tests[@]}") > 1 )) && make_setup_snapshot "$output"; then
+		SetupSnapshot=made
 	fi
 
 	local failed=()
@@ -259,8 +288,56 @@ make_upgrade_snapshot() {
 }
 
 
-remove_upgrade_snapshot() {
-	"$TESTING_DIR"/env/controller "$CFG" remove-snapshot
+# Sets up a fresh environment with the shared setup once and saves it, so that
+# each test that needs the setup can start from it instead of running it. A
+# failure only means each of those tests runs the setup itself.
+# Input:
+#  $1  the directory to write the setup's output to
+# Output:
+#  a line saying whether the setup succeeded
+make_setup_snapshot() {
+	local output="$1"
+
+	local start="$SECONDS"
+	local status=PASSED
+	if ! "$TESTING_DIR"/test-playbook \
+			-I "$SHARED_SETUP_INVENTORY" -S "$SHARED_SETUP" --save-setup \
+		< /dev/null > "$output"/setup.log 2>&1
+	then
+		status=FAILED
+	fi
+
+	printf '%s setup snapshot (%d s)\n' "$status" $(( SECONDS - start ))
+	[[ "$status" == PASSED ]]
+}
+
+
+remove_snapshots() {
+	if [[ -n "$SetupSnapshot" ]]; then
+		"$TESTING_DIR"/env/controller "$CFG" remove-setup
+	fi
+
+	if [[ -n "$UpgradeSnapshot" ]]; then
+		"$TESTING_DIR"/env/controller "$CFG" remove-snapshot
+	fi
+}
+
+
+# Writes how many of the given tests need the shared setup.
+# Input:
+#  $@  the tests' IDs
+count_shared_setup() {
+	local count=0
+
+	local test
+	for test in "$@"; do
+		if [[ "$test" == playbook/* \
+			&& "${PLAYBOOK_SETUPS[${test#playbook/}]-}" == "$SHARED_SETUP" ]]; then
+			(( ++count ))
+		fi
+	done
+
+	printf '%d' "$count"
 }
 
 
@@ -325,11 +402,14 @@ run_test() {
 			if [[ -n "${PLAYBOOK_INVENTORIES[$name]-}" ]]; then
 				opts+=(-I "${PLAYBOOK_INVENTORIES[$name]}")
 			fi
-			if [[ -n "${PLAYBOOK_SETUPS[$name]-}" ]]; then
+			local setupSnapshot=''
+			if [[ -n "$SetupSnapshot" && "${PLAYBOOK_SETUPS[$name]-}" == "$SHARED_SETUP" ]]; then
+				setupSnapshot=1
+			elif [[ -n "${PLAYBOOK_SETUPS[$name]-}" ]]; then
 				opts+=(-S "${PLAYBOOK_SETUPS[$name]}")
 			fi
 
-			"$TESTING_DIR"/test-playbook "${opts[@]}" < /dev/null
+			SETUP_SNAPSHOT="$setupSnapshot" "$TESTING_DIR"/test-playbook "${opts[@]}" < /dev/null
 			;;
 		plugin/*)
 			name="${test#plugin/}"
