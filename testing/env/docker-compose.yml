@@ -149,6 +149,7 @@ services:
       dockerfile: irods-consumer/Dockerfile.unconfigured
       args:
         IRODS_CATALOG_PROVIDER: "$IRODS_PROVIDER_CONF_HOST"
+    image: "${ENV_NAME}-consumer_unconfigured:${ENV_IMAGE_TAG:-latest}"
     hostname: "${ENV_NAME}-consumer_unconfigured-1.${DOMAIN}"
     platform: linux/amd64
     privileged: true

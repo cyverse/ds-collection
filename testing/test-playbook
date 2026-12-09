@@ -18,12 +18,20 @@ Options:
  -P, --playbook <playbook>    the name of the playbook to test
  -S, --setup <playbooks>      a comma-separated list of playbook to be run, in
                               order, prior to the playbook under test
+ -f, --from-setup             start the environment from the setup snapshot
+                              --save-setup saved for the iRODS release, or
+                              upgrade, instead of running setup playbooks
  -h, --help                   show help and exit
  -i, --inspect                after running the playbook, open a shell that
                               allows manual inspection of the configuration
                               files, vaults, and logs
  -p, --pretty                 more information will be output and newlines will
                               be expanded in that output.
+ -s, --save-setup             instead of testing a playbook, save the
+                              environment the setup playbooks configured as
+                              the setup snapshot, replacing any earlier one.
+                              Delete it with 'testing/env/controller
+                              testing/config.inc remove-setup'.
  -u, --upgrade-from <version>
                               start the configured iRODS servers on iRODS
                               <version>, then upgrade them with
@@ -88,11 +96,13 @@ source "$Cfg"
 
 main() {
 	declare -A opts=(
+		[from]=''
 		[help]=''
 		[inspect]=''
 		[inventory]="$DefaultHosts"
 		[playbook]=''
 		[pretty]=''
+		[save]=''
 		[setup]=''
 		[upgrade]=''
 		[version]='' )
@@ -123,6 +133,20 @@ main() {
 		exit_with_help
 	fi
 
+	if [[ -n "${opts[save]}" && ( -z "${opts[setup]}" || -n "${opts[playbook]}" ) ]]
+	then
+		printf '%s needs --setup and no --playbook\n' --save-setup >&2
+		exit_with_help
+	fi
+
+	if [[ -n "${opts[from]}" && ( -n "${opts[save]}" || -n "${opts[setup]}" ) ]]
+	then
+		printf '%s takes neither --setup nor --save-setup\n' --from-setup >&2
+		exit_with_help
+	fi
+
+	export SETUP_SNAPSHOT="${opts[from]}"
+
 	if [[ -n "${opts[inspect]}" && ! -t 0 ]]
 	then
 		printf 'Inspection needs a terminal\n' >&2
@@ -144,13 +168,13 @@ main() {
 		# The upgrade test checks the upgrade itself, not a snapshot of it.
 		if [[ "$playbook" == irods_upgrade.yml ]]
 		then
-			export PREPARE_DATA_STORE=1 IRODS_UPGRADE_SNAPSHOT=''
+			export PREPARE_DATA_STORE=1 IRODS_UPGRADE_SNAPSHOT='' SETUP_SNAPSHOT=''
 		fi
 
 		# The container test upgrades the containerized servers, which a snapshot doesn't hold.
 		if [[ "$playbook" == irods_resource_container.yml ]]
 		then
-			export PREPARE_CONTAINERS=1 IRODS_UPGRADE_SNAPSHOT=''
+			export PREPARE_CONTAINERS=1 IRODS_UPGRADE_SNAPSHOT='' SETUP_SNAPSHOT=''
 		fi
 	fi
 
@@ -177,6 +201,7 @@ main() {
 	do_run \
 		"${opts[inspect]}" \
 		"${opts[pretty]}" \
+		"${opts[save]}" \
 		"${opts[inventory]}" \
 		"${setup-}" \
 		"${playbook-}"
@@ -194,6 +219,10 @@ resolve_opts() {
 	while true
 	do
 		case "$1" in
+			-f|--from-setup)
+				printf -v "$optsVar"'[from]' from
+				shift 1
+				;;
 			-h|--help)
 				eval "$optsVar"[help]=help
 				shift 1
@@ -212,6 +241,10 @@ resolve_opts() {
 				;;
 			-p|--pretty)
 				eval "$optsVar"'[pretty]=pretty'
+				shift 1
+				;;
+			-s|--save-setup)
+				printf -v "$optsVar"'[save]' save
 				shift 1
 				;;
 			-S|--setup)
@@ -238,9 +271,10 @@ resolve_opts() {
 do_run() {
 	local doInspect="$1"
 	local pretty="$2"
-	local hosts="$3"
-	local setup="$4"
-	local playbook="$5"
+	local save="$3"
+	local hosts="$4"
+	local setup="$5"
+	local playbook="$6"
 
 	if ! "$TestingDir"/env/controller "$Cfg" start
 	then
@@ -252,6 +286,9 @@ do_run() {
 	if ! \
 		"$TestingDir"/ansible-tester/run \
 			"$doInspect" "$pretty" '' "$hosts" "$CollectionDir" "$setup" "$playbook"
+	then
+		rc=1
+	elif [[ -n "$save" ]] && ! "$TestingDir"/env/controller "$Cfg" save-setup
 	then
 		rc=1
 	fi
@@ -271,8 +308,8 @@ parse_cmd_line() {
 	local opts
 	opts="$(\
 		portability::getopt \
-			hiI:P:pS:u:v: \
-			help,inspect,inventory:,irods-version:,playbook:,pretty,setup:,to-version:,upgrade-from: \
+			fhiI:P:pS:su:v: \
+			from-setup,help,inspect,inventory:,irods-version:,playbook:,pretty,save-setup,setup:,to-version:,upgrade-from: \
 			"$ExecName" \
 			"$@" )"
 
