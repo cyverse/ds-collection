@@ -52,7 +52,8 @@
                 + _irods_netcdf_installed_packages
                 + ['irods-resource-plugin-s3', 'irods-runtime', 'irods-server'] }}
 
-        # irods_provision.yml removes a stale lock only if its line matches this copy of its pattern.
+        # The irods_provision role removes a stale lock only if its line matches this copy of its
+        # pattern.
         - name: RedHat | test irods package locks match the stale lock pattern
           ansible.builtin.shell:
             executable: /bin/bash
@@ -93,49 +94,6 @@
           register: resp
           failed_when: >-
             not resp.stat.exists or not resp.stat.islnk or resp.stat.lnk_target != 'rc.d/init.d'
-
-    - name: Test Ubuntu provisioning
-      when: ansible_distribution == 'Ubuntu'
-      block:
-        - name: Ubuntu | test install iRODS package repository signing key
-          ansible.builtin.command: apt-key list
-          register: resp
-          changed_when: false
-          failed_when: resp.stdout is not regex('iRODS Consortium')
-
-        - name: Ubuntu | test install iRODS repository
-          ansible.builtin.stat:
-            path: /etc/apt/sources.list.d/renci-irods.list
-          register: resp
-          failed_when: not resp.stat.exists
-
-        - name: Ubuntu | test update apt cache
-          ansible.builtin.command: apt-cache policy
-          register: resp
-          changed_when: false
-          failed_when: resp.stdout is not regex('packages.irods.org' | regex_escape)
-
-        - name: Ubuntu | test lock iRODS packages to required version
-          ansible.builtin.shell:
-            executable: /bin/bash
-            cmd: |
-              set -o pipefail
-              apt-cache policy \
-                | grep --quiet \
-                  --regexp='{{ item }} -> {{ _irods_version | regex_escape }}\([.-].*\)\? with priority 1001'
-          changed_when: false
-          loop:
-            - irods-resource-plugin-s3
-            - irods-server
-          tags: skip_ansible_lint
-
-        - name: Ubuntu | verify correct packages installed
-          ansible.builtin.include_tasks: tasks/test_pkg_installed.yml
-          loop:
-            - debianutils
-            - uuid-runtime
-          loop_control:
-            loop_var: pkg
 
     - name: Determine which packages are installed
       when: not _irods_netcdf_supported

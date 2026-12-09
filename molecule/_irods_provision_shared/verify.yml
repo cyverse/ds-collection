@@ -1,0 +1,142 @@
+---
+- name: Verify | provisioning
+  hosts: all
+  vars_files:
+    - ../../roles/irods_provision/vars/main.yml
+  tasks:
+    - name: Verify RedHat family provisioning
+      when: ansible_os_family == 'RedHat'
+      block:
+        - name: RedHat | verify the iRODS package repository signing key is installed
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -o pipefail
+              rpm --query --queryformat='%{SUMMARY}\n' gpg-pubkey | grep --quiet 'iRODS Consortium'
+          changed_when: false
+
+        - name: RedHat | verify the iRODS repository is installed
+          ansible.builtin.stat:
+            path: /etc/yum.repos.d/renci-irods.yum.repo
+          register: resp
+          failed_when: not resp.stat.exists
+
+        - name: RedHat | verify the installed iRODS packages are locked to the release
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -o pipefail
+              yum versionlock list \
+                | grep --quiet '^{{ item }}-0:{{ irods_provision_version | regex_escape }}[.-]'
+          changed_when: false
+          loop: >-
+            {{
+              ['irods-icommands']
+                + _irods_provision_netcdf_installed_packages
+                + ['irods-resource-plugin-s3', 'irods-runtime', 'irods-server'] }}
+
+        # The role removes a stale lock only if its line matches this copy of its pattern.
+        - name: RedHat | verify every iRODS lock matches the stale lock pattern and the release
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -o pipefail
+              readarray -t locks < <(yum versionlock list | sed --quiet '/^irods-/p')
+              if [[ -z "${locks[0]-}" ]]; then
+                printf 'no irods package locks\n' >&2
+                exit 1
+              fi
+              for lock in "${locks[@]}"; do
+                if ! [[ "$lock" =~ ^(irods-.+)-0:([0-9]+\.[0-9]+\.[0-9]+)[.-] ]]; then
+                  printf 'lock %s does not match\n' "$lock" >&2
+                  exit 1
+                fi
+                if [[ "${BASH_REMATCH[2]}" != '{{ irods_provision_version }}' ]]; then
+                  printf 'lock %s is for another release\n' "$lock" >&2
+                  exit 1
+                fi
+              done
+          changed_when: false
+
+        - name: RedHat | verify the required packages are installed
+          ansible.builtin.include_tasks: ../../playbooks/tests/tasks/test_pkg_installed.yml
+          loop:
+            - irods-icommands
+            - uuidd
+          loop_control:
+            loop_var: pkg
+
+        - name: RedHat | verify chkconfig is installed
+          when: _irods_provision_chkconfig_required
+          ansible.builtin.include_tasks: ../../playbooks/tests/tasks/test_pkg_installed.yml
+          vars:
+            pkg: chkconfig
+
+        - name: RedHat | verify /etc/init.d is chkconfig's link
+          when: _irods_provision_chkconfig_required
+          ansible.builtin.stat:
+            path: /etc/init.d
+          register: resp
+          failed_when: >-
+            not resp.stat.exists or not resp.stat.islnk or resp.stat.lnk_target != 'rc.d/init.d'
+
+    - name: Verify the iRODS server is installed
+      ansible.builtin.include_tasks: ../../playbooks/tests/tasks/test_pkg_installed.yml
+      vars:
+        pkg: irods-server
+
+    - name: Verify the iRODS server is the release
+      ansible.builtin.assert:
+        that: ansible_facts.packages['irods-server'][0].version == irods_provision_version
+
+    - name: Verify the S3 resource plugin is installed
+      ansible.builtin.include_tasks: ../../playbooks/tests/tasks/test_pkg_installed.yml
+      vars:
+        pkg: irods-resource-plugin-s3
+        # Plugin releases add a fourth number to the iRODS release they're built for.
+        ver_prefix: "{{ irods_provision_version }}"
+
+    - name: Verify the NetCDF modules are installed only when the release supports them
+      ansible.builtin.assert:
+        that: (item in ansible_facts.packages) == _irods_provision_netcdf_supported
+      loop: "{{ _irods_provision_netcdf_packages }}"
+
+    - name: Look up the service group
+      ansible.builtin.getent:
+        database: group
+        key: irods
+
+    - name: Verify the service group is a system group
+      ansible.builtin.assert:
+        that: ansible_facts.getent_group.irods[1] | int < 1000
+
+    - name: Look up the service account
+      ansible.builtin.getent:
+        database: passwd
+        key: irods
+
+    - name: Verify the service account
+      ansible.builtin.assert:
+        that:
+          - account[1] | int < 1000
+          - account[2] == ansible_facts.getent_group.irods[1]
+          - account[3] == 'iRODS Administrator'
+          - account[4] == '/var/lib/irods'
+          - account[5] == '/bin/bash'
+      vars:
+        account: "{{ ansible_facts.getent_passwd.irods }}"
+
+    - name: Look up the tty group
+      ansible.builtin.getent:
+        database: group
+        key: tty
+
+    - name: Verify the service account belongs to the tty group
+      ansible.builtin.assert:
+        that: "'irods' in ansible_facts.getent_group.tty[2].split(',')"
+
+    - name: Verify the service account's home exists
+      ansible.builtin.stat:
+        path: /var/lib/irods
+      register: resp
+      failed_when: not resp.stat.exists or not resp.stat.isdir
