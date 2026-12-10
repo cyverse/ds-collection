@@ -20,11 +20,23 @@ The test scripts give the tester container a terminal only when they have one, s
 
 ## Building the Harness
 
-There are two convenience scripts for building the docker images for the environment. `build` builds all the required images, and `clean` deletes them. `clean` also deletes the volumes the containerized resource server hosts keep Docker's storage in. They outlive each environment, so that the hosts build the `irods-rs` image from Docker's cache after the first run; the environment controller removes the containers those hosts' Docker daemons have when it stops, but keeps their images and build cache.
+There are two convenience scripts for building the docker images for the environment. `build` builds all the required images, and `clean` deletes them. `clean` also deletes the [package cache](#the-package-cache) and the volumes the containerized resource server hosts keep Docker's storage in. Those hosts' volumes outlive each environment, so that the hosts build the `irods-rs` image from Docker's cache after the first run; the environment controller removes the containers those hosts' Docker daemons have when it stops, but keeps their images and build cache.
 
 The environment only builds the images it's missing, so run `build` again after pulling changes to the environment. An image left from before them won't match. For example, the `dbms_configured` image puts the configured consumer's host name in the catalog when it's built, so renaming that host leaves an older image's catalog pointing at a host that no longer exists.
 
 The environment's images build `FROM` the `test-env-base` images, which a buildx builder that uses the `docker-container` driver can't see in Docker's image store. So unless `BUILDX_BUILDER` names a builder, the build scripts and `env/controller` use the Docker driver builder of the current Docker context, whatever builder is selected.
+
+## The package cache
+
+Each test starts a fresh environment, but the environment's containers keep their dnf and apt caches in volumes that outlive it, so a test reuses the packages and repository metadata earlier tests downloaded instead of fetching them again. In trials this cut the time of the tests that install packages by a third to two thirds, and a full `test-all` run by about a quarter, and it makes the tests less sensitive to slow package mirrors. The first run after the cache is deleted downloads everything, as runs without it do.
+
+The cache holds repository metadata until it expires, so a package a repository published after the metadata was fetched may not be visible. To start afresh, stop any running test environment and delete the cache:
+
+```bash
+testing/clean-package-cache
+```
+
+To run without the cache, set `PACKAGE_CACHE=0`, e.g., `PACKAGE_CACHE=0 testing/test-all`. `clean` deletes the cache too, along with the images. `env/package-cache.yml` declares the volumes, one or two for each service; the two `dbms_unconfigured` replicas have none, since apt fails rather than waits when another container holds a shared cache's lock.
 
 ## Testing
 

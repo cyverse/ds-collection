@@ -43,6 +43,8 @@ Environment Variables:
                      --upgrade-from, which takes precedence
  IRODS_VERSION       the iRODS release to run, as with --irods-version, which
                      takes precedence
+ PACKAGE_CACHE       0 runs the environments without the package cache, which
+                     testing/clean-package-cache deletes
 
 Output:
  It writes a line for each test as the test finishes, then how many tests
