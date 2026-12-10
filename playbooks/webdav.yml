@@ -230,14 +230,14 @@
         - no_testing
 
   pre_tasks:
-    - name: Require an EL8 host
+    - name: Require an EL8 or EL9 host
       ansible.builtin.assert:
         that:
           - ansible_os_family == 'RedHat'
-          - ansible_distribution_major_version == '8'
+          - ansible_distribution_major_version in ['8', '9']
         fail_msg: >-
-          WebDAV hosts must run on EL8. davrods {{ _webdav_davrods_release }} needs irods-runtime
-          {{ _webdav_davrods_irods_version }}, which iRODS doesn't publish for EL9 or later.
+          WebDAV hosts must run on EL8 or EL9. davrods {{ _webdav_davrods_release }} needs
+          irods-runtime {{ _webdav_davrods_irods_version }}, which iRODS publishes only for those.
 
     - name: Install prerequisites for selinux_permissive
       when: ansible_selinux.status == 'enabled'
@@ -378,6 +378,8 @@
         # The davrods release RPMs aren't signed.
         disable_gpg_check: true
         state: present
+      notify:
+        - Restart httpd
 
     - name: Lock irods-runtime
 # XXX - yum_versionlock version 10.6.0 will not lock packages that are not installed unlike the

@@ -2,7 +2,8 @@ FROM test-env-base:alma8-systemd
 
 ADD https://packages.irods.org/renci-irods.yum.repo /etc/yum.repos.d/renci-irods.yum.repo
 
-# An existing WebDAV host: the davrods release webdav.yml installs, with its irods-runtime locked
+# An existing WebDAV host: an earlier davrods release than webdav.yml installs, with its irods-runtime
+# locked, so webdav.yml's upgrade of it is tested
 RUN <<'EOF'
 	set -o errexit
 	rpm --import https://packages.irods.org/irods-signing-key.asc
