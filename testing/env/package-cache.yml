@@ -1,0 +1,138 @@
+---
+# Keeps each service's package manager cache in a volume that outlives the environment, so that
+# a test reuses the repository metadata and packages earlier tests downloaded. The controller
+# uses it unless PACKAGE_CACHE is 0. dnf.conf is the images' own with keepcache added, and
+# replacing the Ubuntu images' docker-clean stops apt deleting packages after it installs them.
+# z relabels the mounted files for SELinux, so that unprivileged containers like cbuoy can read them.
+# dbms_unconfigured has none, since apt fails rather than waits when another of its replicas
+# holds a shared cache's lock.
+services:
+  amqp:
+    volumes:
+      - pkgcache-amqp:/var/cache/apt
+      - pkgcache-amqp-lists:/var/lib/apt/lists
+      - ./package-cache/docker-clean:/etc/apt/apt.conf.d/docker-clean:ro,z
+
+  cbuoy:
+    volumes:
+      - pkgcache-cbuoy:/var/cache/dnf
+      - ./package-cache/dnf.conf:/etc/dnf/dnf.conf:ro,z
+
+  consumer_configured:
+    volumes:
+      - pkgcache-consumer_configured:/var/cache/dnf
+      - ./package-cache/dnf.conf:/etc/dnf/dnf.conf:ro,z
+
+  consumer_containerized_alma:
+    volumes:
+      - pkgcache-consumer_containerized_alma:/var/cache/dnf
+      - ./package-cache/dnf.conf:/etc/dnf/dnf.conf:ro,z
+
+  consumer_containerized_alma9:
+    volumes:
+      - pkgcache-consumer_containerized_alma9:/var/cache/dnf
+      - ./package-cache/dnf.conf:/etc/dnf/dnf.conf:ro,z
+
+  consumer_containerized_ubuntu:
+    volumes:
+      - pkgcache-consumer_containerized_ubuntu:/var/cache/apt
+      - pkgcache-consumer_containerized_ubuntu-lists:/var/lib/apt/lists
+      - ./package-cache/docker-clean:/etc/apt/apt.conf.d/docker-clean:ro,z
+
+  consumer_unconfigured:
+    volumes:
+      - pkgcache-consumer_unconfigured:/var/cache/dnf
+      - ./package-cache/dnf.conf:/etc/dnf/dnf.conf:ro,z
+
+  dbms_configured:
+    volumes:
+      - pkgcache-dbms_configured:/var/cache/apt
+      - pkgcache-dbms_configured-lists:/var/lib/apt/lists
+      - ./package-cache/docker-clean:/etc/apt/apt.conf.d/docker-clean:ro,z
+
+  provider_configured:
+    volumes:
+      - pkgcache-provider_configured:/var/cache/dnf
+      - ./package-cache/dnf.conf:/etc/dnf/dnf.conf:ro,z
+
+  provider_unconfigured:
+    volumes:
+      - pkgcache-provider_unconfigured:/var/cache/dnf
+      - ./package-cache/dnf.conf:/etc/dnf/dnf.conf:ro,z
+
+  s3:
+    volumes:
+      - pkgcache-s3:/var/cache/dnf
+      - ./package-cache/dnf.conf:/etc/dnf/dnf.conf:ro,z
+
+  sftp:
+    volumes:
+      - pkgcache-sftp:/var/cache/apt
+      - pkgcache-sftp-lists:/var/lib/apt/lists
+      - ./package-cache/docker-clean:/etc/apt/apt.conf.d/docker-clean:ro,z
+
+  webdav_configured:
+    volumes:
+      - pkgcache-webdav_configured:/var/cache/dnf
+      - ./package-cache/dnf.conf:/etc/dnf/dnf.conf:ro,z
+
+  webdav_unconfigured:
+    volumes:
+      - pkgcache-webdav_unconfigured:/var/cache/dnf
+      - ./package-cache/dnf.conf:/etc/dnf/dnf.conf:ro,z
+
+volumes:
+  pkgcache-amqp:
+    external: true
+    name: ${ENV_NAME}-pkgcache-amqp
+  pkgcache-amqp-lists:
+    external: true
+    name: ${ENV_NAME}-pkgcache-amqp-lists
+  pkgcache-cbuoy:
+    external: true
+    name: ${ENV_NAME}-pkgcache-cbuoy
+  pkgcache-consumer_configured:
+    external: true
+    name: ${ENV_NAME}-pkgcache-consumer_configured
+  pkgcache-consumer_containerized_alma:
+    external: true
+    name: ${ENV_NAME}-pkgcache-consumer_containerized_alma
+  pkgcache-consumer_containerized_alma9:
+    external: true
+    name: ${ENV_NAME}-pkgcache-consumer_containerized_alma9
+  pkgcache-consumer_containerized_ubuntu:
+    external: true
+    name: ${ENV_NAME}-pkgcache-consumer_containerized_ubuntu
+  pkgcache-consumer_containerized_ubuntu-lists:
+    external: true
+    name: ${ENV_NAME}-pkgcache-consumer_containerized_ubuntu-lists
+  pkgcache-consumer_unconfigured:
+    external: true
+    name: ${ENV_NAME}-pkgcache-consumer_unconfigured
+  pkgcache-dbms_configured:
+    external: true
+    name: ${ENV_NAME}-pkgcache-dbms_configured
+  pkgcache-dbms_configured-lists:
+    external: true
+    name: ${ENV_NAME}-pkgcache-dbms_configured-lists
+  pkgcache-provider_configured:
+    external: true
+    name: ${ENV_NAME}-pkgcache-provider_configured
+  pkgcache-provider_unconfigured:
+    external: true
+    name: ${ENV_NAME}-pkgcache-provider_unconfigured
+  pkgcache-s3:
+    external: true
+    name: ${ENV_NAME}-pkgcache-s3
+  pkgcache-sftp:
+    external: true
+    name: ${ENV_NAME}-pkgcache-sftp
+  pkgcache-sftp-lists:
+    external: true
+    name: ${ENV_NAME}-pkgcache-sftp-lists
+  pkgcache-webdav_configured:
+    external: true
+    name: ${ENV_NAME}-pkgcache-webdav_configured
+  pkgcache-webdav_unconfigured:
+    external: true
+    name: ${ENV_NAME}-pkgcache-webdav_unconfigured

@@ -4,23 +4,20 @@
 # © 2025 The Arizona Board of Regents on behalf of The University of Arizona.
 # For license information, see https://cyverse.org/license.
 
-cyverse_logic_acCreateCollByAdmin(*ParCollPath, *CollName, *ClientUsername, *ClientZone) {
-	*msg = "cyverse_logic_acCreateCollByAdmin(*ParCollPath, *CollName, *ClientUsername, *ClientZone)"
-		++ " called";
-
-	writeLine('serverLog', *msg);
+cyverse_logic_acCreateUser(*UserNameClient, *RodsZoneClient, *OtherUserName) {
+	writeLine(
+		'serverLog',
+		"cyverse_logic_acCreateUser(*UserNameClient, *RodsZoneClient, *OtherUserName) called" );
 }
 
 cyverse_logic_acDataDeletePolicy(*DataPath) {
 	writeLine('serverLog', "cyverse_logic_acDataDeletePolicy(*DataPath) called");
 }
 
-cyverse_logic_acDeleteCollByAdminIfPresent(*ParCollPath, *CollName, *ClientUsername, *ClientZone) {
-	*msg = "cyverse_logic_acDeleteCollByAdminIfPresent("
-		++ "*ParCollPath, *CollName, *ClientUsername, *ClientZone)"
-		++ " called";
-
-	writeLine('serverLog', *msg);
+cyverse_logic_acDeleteUser(*UserNameClient, *RodsZoneClient, *OtherUserName) {
+	writeLine(
+		'serverLog',
+		"cyverse_logic_acDeleteUser(*UserNameClient, *RodsZoneClient, *OtherUserName) called" );
 }
 
 cyverse_logic_acPreConnect(*OUT) {

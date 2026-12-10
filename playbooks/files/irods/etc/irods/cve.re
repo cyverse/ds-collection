@@ -223,11 +223,15 @@ pep_api_data_obj_unlink_pre(*Instance, *Comm, *DataObjUnlinkInp) {
 	}
 }
 
-# The `rcExecRuleExpression` API is vulnerable to direct NATIVE_PROT client
-# payloads of Python code to be run on the iRODS Server when the iRODS Python
-# Rule Engine Plugin is installed. This rule prevents this.
+# The `rcExecRuleExpression` API is vulnerable to client payloads which are then
+# run by the iRODS Delay Server. This rule prevents this.
 #
-# This can be removed after upgrading to iRODS 5.1.0.
+# The `rcExecRuleExpression` API is also vulnerable to direct NATIVE_PROT client
+# payloads of Python code to be run on the iRODS Server when the iRODS Python
+# Rule Engine Plugin is installed. (Fixed in iRODS 5.1.0.) This rule also
+# prevents this.
+#
+# This can be removed after upgrading to iRODS 5.1.1.
 #
 # Parameters:
 #  Instance  (string) unused
