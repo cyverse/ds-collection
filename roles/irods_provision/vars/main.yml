@@ -1,0 +1,14 @@
+---
+# playbooks/group_vars/all/irods.yml derives the same values for the playbooks, so keep them in
+# step.
+
+# The RPM irods-server requires chkconfig from 4.3.2 on.
+_irods_provision_chkconfig_required: "{{ irods_provision_version is version('4.3.2', '>=') }}"
+_irods_provision_netcdf_installed_packages: >-
+  {{ _irods_provision_netcdf_packages if _irods_provision_netcdf_supported else [] }}
+_irods_provision_netcdf_packages:
+  - irods-netcdf-client_modules
+  - irods-netcdf-icommands
+  - irods-netcdf-server_modules
+# iRODS dropped the NetCDF modules in 4.3.2.
+_irods_provision_netcdf_supported: "{{ irods_provision_version is version('4.3.2', '<') }}"

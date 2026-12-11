@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  author: John Wregglesworth
+  description: an ansible role for installing the iRODS server packages and service account
+  company: University of Arizona
+  license: See LICENSE.txt
+  min_ansible_version: "2.11"
+  platforms:
+    - name: EL
+      versions:
+        - "8"
+        - "9"
+  galaxy_tags: []
+
+dependencies: []

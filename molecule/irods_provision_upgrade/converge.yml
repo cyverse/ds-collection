@@ -1,0 +1,17 @@
+---
+- name: Converge | check the versions
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Check the upgrade is to a later release
+      ansible.builtin.assert:
+        that: irods_provision_version is version(irods_version, '>')
+        fail_msg: >-
+          IRODS_UPGRADE_VERSION ({{ irods_provision_version }}) has to be later than IRODS_VERSION
+          ({{ irods_version }}), or the scenario tests no upgrade.
+
+
+- name: Converge | provision the upgrade release
+  hosts: all
+  roles:
+    - role: cyverse.ds.irods_provision

@@ -8,8 +8,8 @@ ARG IRODS_ZONE_PORT=1247
 
 # Create service script
 RUN \
-	--mount=target=/tmp/service.sh.template,source=irods-provider/scripts/service.sh.template \
-	--mount=target=/tmp/prep-svc-script,source=irods-provider/scripts/prep-svc-script.sh \
+	--mount=target=/tmp/service.sh.template,source=irods-consumer/scripts/service.sh.template \
+	--mount=target=/tmp/prep-svc-script,source=irods-consumer/scripts/prep-svc-script.sh \
 	/tmp/prep-svc-script
 
 COPY irods-consumer/config/profile-irods.sh /etc/profile.d/irods.sh

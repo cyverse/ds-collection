@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 #
 # Usage:
-#  controller INC_FILE (start|stop|snapshot|remove-snapshot) [OVERRIDE_FILE ...]
+#  controller INC_FILE ACTION [OVERRIDE_FILE ...]
+#
+# ACTION is one of start, stop, snapshot, remove-snapshot, save-setup, or
+# remove-setup.
 #
 # PARAMETERS:
 #  INC_FILE       The absolute path to a file including the build time
@@ -33,8 +36,13 @@
 # testing/clean-package-cache delete them.
 #
 # snapshot starts the environment upgraded from IRODS_UPGRADE_FROM, saves the
-# configured iRODS servers and DBMS as images tagged with the upgrade, and
-# stops the environment. remove-snapshot deletes those images.
+# iRODS servers and DBMS that playbooks configure as images tagged with the
+# upgrade, and stops the environment. remove-snapshot deletes those images.
+#
+# save-setup saves the same servers of the running environment, after setup
+# playbooks have configured them, as images tagged with the release, or the
+# upgrade, and "setup". With SETUP_SNAPSHOT set, start runs those images
+# instead, whether or not it's upgrading. remove-setup deletes them.
 
 set -o errexit -o nounset -o pipefail
 
@@ -51,8 +59,8 @@ readonly ExecName COLLECTION_DIR
 #shellcheck source=testing/package_cache.sh
 . "$(dirname "$ExecName")"/../package_cache.sh
 
-# The configured iRODS services a snapshot saves, in the order they're stopped
-readonly SnapshotIrodsServices=(consumer_configured provider_configured)
+# The iRODS services a snapshot saves, in the order they're stopped
+readonly SnapshotIrodsServices=(consumer_configured consumer_unconfigured provider_configured)
 
 # The services whose containers a snapshot saves
 readonly SnapshotServices=(dbms_configured "${SnapshotIrodsServices[@]}")
@@ -62,7 +70,7 @@ readonly SnapshotServices=(dbms_configured "${SnapshotIrodsServices[@]}")
 readonly ContainerizedServices=(
   consumer_containerized_alma consumer_containerized_alma9 consumer_containerized_ubuntu )
 
-# Whether snapshot saved all of its images
+# Whether snapshot or save-setup saved all of its images
 SnapshotSaved=''
 
 # The compose files given after the action
@@ -81,7 +89,8 @@ main()
 
   if [ "$#" -lt 2 ]
   then
-    printf 'Requires start, stop, snapshot, or remove-snapshot as its second parameter.\n' >&2
+    printf 'Requires start, stop, snapshot, remove-snapshot, save-setup, or remove-setup as its ' >&2
+    printf 'second parameter.\n' >&2
     return 1
   fi
 
@@ -107,8 +116,6 @@ main()
     return 1
   fi
 
-  local images
-
   case "$action" in
     start)
       start
@@ -121,8 +128,13 @@ main()
       ;;
     remove-snapshot)
       require_upgrade
-      readarray -t images < <(snapshot_images)
-      docker image rm --force "${images[@]}" > /dev/null
+      remove_snapshot "$(snapshot_tag)"
+      ;;
+    save-setup)
+      save_setup
+      ;;
+    remove-setup)
+      remove_snapshot "$(setup_tag)"
       ;;
     *)
       printf 'Unknown command "%s"\n' "$action" >&2
@@ -141,6 +153,12 @@ start()
 
   local upArgs=(up -d --scale dbms_unconfigured=2)
 
+  if [ -n "${SETUP_SNAPSHOT-}" ]
+  then
+    start_snapshot "$(setup_tag)" 'test-playbook --save-setup saves it' "${upArgs[@]}"
+    return
+  fi
+
   if [ -z "${IRODS_UPGRADE_FROM-}" ]
   then
     compose "${upArgs[@]}"
@@ -150,19 +168,7 @@ start()
 
   if [ -n "${IRODS_UPGRADE_SNAPSHOT-}" ]
   then
-    local images
-    readarray -t images < <(snapshot_images)
-
-    # Without the images, compose would build a fresh IRODS_VERSION release under the snapshot's tag.
-    if ! docker image inspect "${images[@]}" > /dev/null 2>&1
-    then
-      printf 'There is no snapshot of the upgrade from %s to %s\n' \
-        "$IRODS_UPGRADE_FROM" "$(upgrade_target)" >&2
-      return 1
-    fi
-
-    ENV_IMAGE_TAG="$(snapshot_tag)" compose "${upArgs[@]}"
-    prepare_if_asked
+    start_snapshot "$(snapshot_tag)" 'controller snapshot saves it' "${upArgs[@]}"
     return
   fi
 
@@ -272,33 +278,45 @@ remove_nested_containers()
 }
 
 
-# Stops iRODS and PostgreSQL before saving the containers, so that the images
-# hold no running servers' state. Whether or not it succeeds, it stops the
-# environment, and a failed snapshot leaves no images behind.
+# Runs a snapshot's images.
+# Input:
+#  $1   the snapshot's tag
+#  $2   how to make the snapshot, for the error when it's missing
+#  $3+  compose's arguments for starting the environment
+start_snapshot()
+{
+  local tag="$1"
+  local maker="$2"
+  shift 2
+
+  local images
+  readarray -t images < <(snapshot_images "$tag")
+
+  # Without the images, compose would build fresh images under the snapshot's tag.
+  if ! docker image inspect "${images[@]}" > /dev/null 2>&1
+  then
+    printf 'There is no snapshot tagged %s, probably because it was never saved or was deleted; %s\n' \
+      "$tag" "$maker" >&2
+    return 1
+  fi
+
+  ENV_IMAGE_TAG="$tag" compose "$@"
+  prepare_if_asked
+}
+
+
+# Whether or not it succeeds, it stops the environment, and a failed snapshot leaves no images
+# behind.
 snapshot()
 {
   require_upgrade
 
   # start isn't called in a condition, since that would turn off errexit inside it.
   trap snapshot_cleanup EXIT
-  IRODS_UPGRADE_SNAPSHOT='' start
+  IRODS_UPGRADE_SNAPSHOT='' SETUP_SNAPSHOT='' start
 
   printf 'Saving the upgraded environment as %s\n' "$(snapshot_tag)"
-
-  local service
-  for service in "${SnapshotIrodsServices[@]}"
-  do
-    docker exec "$ENV_NAME"-"$service"-1 /service.sh stop
-  done
-
-  # The postgresql unit returns before its clusters stop, so a snapshot would need recovery.
-  docker exec "$ENV_NAME"-dbms_configured-1 systemctl stop 'postgresql@*'
-
-  for service in "${SnapshotServices[@]}"
-  do
-    docker commit "$ENV_NAME"-"$service"-1 "$ENV_NAME"-"$service":"$(snapshot_tag)" > /dev/null
-  done
-
+  save_snapshot "$(snapshot_tag)"
   SnapshotSaved=saved
 }
 
@@ -309,10 +327,78 @@ snapshot_cleanup()
 
   if [ -z "$SnapshotSaved" ]
   then
-    local images
-    readarray -t images < <(snapshot_images)
-    docker image rm --force "${images[@]}" > /dev/null 2>&1 || true
+    remove_snapshot "$(snapshot_tag)" 2> /dev/null || true
   fi
+}
+
+
+# A failed save leaves no images behind. It leaves the environment running, with iRODS and
+# PostgreSQL stopped.
+save_setup()
+{
+  printf 'Saving the set up environment as %s\n' "$(setup_tag)"
+
+  # save_snapshot isn't called in a condition, since that would turn off errexit inside it.
+  trap save_setup_cleanup EXIT
+  save_snapshot "$(setup_tag)"
+  SnapshotSaved=saved
+}
+
+
+save_setup_cleanup()
+{
+  if [ -z "$SnapshotSaved" ]
+  then
+    remove_snapshot "$(setup_tag)" 2> /dev/null || true
+  fi
+}
+
+
+# Saves the running environment's snapshot services as images. It stops iRODS and PostgreSQL
+# first, so that the images hold no running servers' state.
+# Input:
+#  $1  the images' tag
+save_snapshot()
+{
+  local tag="$1"
+
+  local service
+  # The service script doesn't stop rsyslogd. Its PID file would make the image's rsyslogd refuse
+  # to start whenever another process has that PID, and the service script with it.
+  for service in "${SnapshotIrodsServices[@]}"
+  do
+    docker exec "$ENV_NAME"-"$service"-1 /service.sh stop
+    docker exec "$ENV_NAME"-"$service"-1 rm --force /var/run/rsyslogd.pid
+  done
+
+  # The postgresql unit returns before its clusters stop, so a snapshot would need recovery.
+  docker exec "$ENV_NAME"-dbms_configured-1 systemctl stop 'postgresql@*'
+
+  for service in "${SnapshotServices[@]}"
+  do
+    docker commit "$ENV_NAME"-"$service"-1 "$ENV_NAME"-"$service":"$tag" > /dev/null
+  done
+}
+
+
+# Removing a snapshot that doesn't exist succeeds.
+# Input:
+#  $1  the snapshot's tag
+remove_snapshot()
+{
+  local tag="$1"
+
+  local images
+  readarray -t images < <(snapshot_images "$tag")
+
+  local image
+  for image in "${images[@]}"
+  do
+    if docker image inspect "$image" > /dev/null 2>&1
+    then
+      docker image rm --force "$image" > /dev/null
+    fi
+  done
 }
 
 
@@ -354,13 +440,28 @@ require_upgrade()
 }
 
 
+# Input:
+#  $1  the snapshot's tag
 snapshot_images()
 {
+  local tag="$1"
+
   local service
   for service in "${SnapshotServices[@]}"
   do
-    printf '%s\n' "$ENV_NAME"-"$service":"$(snapshot_tag)"
+    printf '%s\n' "$ENV_NAME"-"$service":"$tag"
   done
+}
+
+
+setup_tag()
+{
+  if [ -n "${IRODS_UPGRADE_FROM-}" ]
+  then
+    printf '%s-setup' "$(snapshot_tag)"
+  else
+    printf '%s-setup' "$(upgrade_target)"
+  fi
 }
 
 

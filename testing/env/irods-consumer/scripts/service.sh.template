@@ -46,7 +46,11 @@ start() {
 	# If this isn't done, some of the ansible ownership tests will fail.
 	if [ -e /var/lib/irods/.irods/irods_environment.json ]
 	then
-		rsyslogd
+		# The unconfigured consumer has no rsyslog unless a playbook installed it.
+		if command -v rsyslogd > /dev/null
+		then
+			rsyslogd
+		fi
 
 		chown --recursive "$IRODS_SYSTEM_USER":"$IRODS_SYSTEM_GROUP" /etc/irods /var/lib/irods
 
