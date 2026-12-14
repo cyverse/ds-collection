@@ -188,7 +188,7 @@ _cyverse_repl_ID = 'cyverse_repl'
 _cyverse_repl_ACTION = 'deferred replication'
 
 _delayTime =
-	let *_ = if (!cyverse_hasKey(temporaryStorage, 'cyverse_repl_delayTime')) {
+	let *_ = if (!cyverse_hasKV(temporaryStorage, 'cyverse_repl_delayTime')) {
 			temporaryStorage.cyverse_repl_delayTime = str(cyverse_INIT_REPL_DELAY);
 		} in
 	int(temporaryStorage.cyverse_repl_delayTime);
@@ -511,7 +511,7 @@ cyverse_repl_api_phy_path_reg_post(*Instance, *Comm, *PhyPathRegInp) {
 	_ipcRepl_createOrOverwrite(
 		cyverse_getValue(*PhyPathRegInp, 'obj_path'),
 		cyverse_getValue(*PhyPathRegInp, 'resc_hier'),
-		!cyverse_hasKey(*PhyPathRegInp, 'regRepl') );
+		!cyverse_hasKV(*PhyPathRegInp, 'regRepl') );
 }
 
 
@@ -718,7 +718,7 @@ cyverse_repl_api_replica_open_post(*Instance, *Comm, *DataObjInp, *JSON_OUTPUT) 
 		temporaryStorage.cyverse_repl_replica_rescHier = cyverse_getValue(*DataObjInp, 'resc_hier');
 
 		temporaryStorage.cyverse_repl_replica_openType =
-			if cyverse_hasKey(*DataObjInp, 'openType') then cyverse_getValue(*DataObjInp, 'openType')
+			if cyverse_hasKV(*DataObjInp, 'openType') then cyverse_getValue(*DataObjInp, 'openType')
 			else cyverse_FILE_OPEN_WRITE;
 	}
 }

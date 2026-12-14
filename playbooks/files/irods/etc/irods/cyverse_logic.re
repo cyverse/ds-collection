@@ -1592,14 +1592,14 @@ _cyverse_logic_handleAdmCollCreate(*Coll, *AdmName, *AdmZone) {
 	_cyverse_logic_sendCollAdd(*uuid, *Coll, *AdmName, *AdmZone);
 }
 
-
-_cyverse_logic_handleAdmCollDelete(*Coll, *AdmName, *AdmZone) {
-	*uuid = _cyverse_logic_getCollUUID(*path);
+_cyverse_logic_handleAdmCollDelete(*CollPath, *AdmName, *AdmZone) {
+	*uuid = _cyverse_logic_getCollUUID(*CollPath);
 
 	if (*uuid != '') {
-		_cyverse_logic_sendEntityRm(cyverse_COLL, *uuid, *Coll, *AdmName, *AdmZone);
+		_cyverse_logic_sendEntityRm(cyverse_COLL, *uuid, *CollPath, *AdmName, *AdmZone);
 	}
 }
+
 
 #
 # STATIC PEPS
@@ -2387,7 +2387,7 @@ cyverse_logic_api_data_obj_put_post(
 cyverse_logic_api_phy_path_reg_post(*Instance, *Comm, *PhyPathRegInp) {
 
 	# checksum policy
-	if (!cyverse_hasKey(*PhyPathRegInp, 'regRepl') && _cyverse_logic_needsChecksum(*PhyPathRegInp)) {
+	if (!cyverse_hasKV(*PhyPathRegInp, 'regRepl') && _cyverse_logic_needsChecksum(*PhyPathRegInp)) {
 		_cyverse_logic_ensureReplicaChecksum(
 			cyverse_getValue(*PhyPathRegInp, 'obj_path'),
 			cyverse_getValue(*PhyPathRegInp, 'resc_hier') );
@@ -2397,7 +2397,7 @@ cyverse_logic_api_phy_path_reg_post(*Instance, *Comm, *PhyPathRegInp) {
 	*path = cyverse_getValue(*PhyPathRegInp, 'obj_path');
 	*authorName = cyverse_getValue(*Comm, 'user_user_name');
 	*authorZone = cyverse_getValue(*Comm, 'user_rods_zone');
-	if (cyverse_hasKey(*PhyPathRegInp, 'regRepl')) {
+	if (cyverse_hasKV(*PhyPathRegInp, 'regRepl')) {
 		_cyverse_logic_notifyDataObjMod(*path, *authorName, *authorZone);
 	} else {
 		_cyverse_logic_notifyDataObjCreated(*path, *authorName, *authorZone);
@@ -2451,7 +2451,7 @@ cyverse_logic_api_replica_open_post(*Instance, *Comm, *DataObjInp, *JSON_OUTPUT)
 		# data object creation, modification, and opening message publishing
 		# policy
 		temporaryStorage.cyverse_logic_replica_openType =
-			if cyverse_hasKey(*DataObjInp, 'openType') then cyverse_getValue(*DataObjInp, 'openType')
+			if cyverse_hasKV(*DataObjInp, 'openType') then cyverse_getValue(*DataObjInp, 'openType')
 			else cyverse_FILE_OPEN_WRITE;
 		temporaryStorage.cyverse_logic_replica_openFlag = cyverse_getValue(*DataObjInp, 'open_flag');
 	}

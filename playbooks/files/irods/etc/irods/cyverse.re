@@ -74,14 +74,24 @@ cyverse_rmPrefix(*Orig, *Prefixes) =
 # These are functions for inspecting `KeyValPair_PI` objects
 #
 
-# Tests to see if the given map contains the given key
+
+# Tests to see if the given map contains the given key.
 #
 # Parameters:
 #  KVMap  the map being inspected
 #  Key    the key to check for
 #
 cyverse_hasKey : `KeyValPair_PI` * string -> boolean
-cyverse_hasKey(*KVMap, *Key) = if errorcode(*KVMap."*Key") == 0 then *KVMap."*Key" != '' else false
+cyverse_hasKey(*KVMap, *Key) = errorcode(*KVMap."*Key") == 0
+
+# Tests to see if the given map contains the given key with a nonempty value.
+#
+# Parameters:
+#  KVMap  the map being inspected
+#  Key    the key to check for
+#
+cyverse_hasKV : `KeyValPair_PI` * string -> boolean
+cyverse_hasKV(*KVMap, *Key) = if cyverse_hasKey(*KVMap, *Key) then *KVMap."*Key" != '' else false
 
 # Retrieves the value of the given key from the given map. If the key isn't
 # found, it returns the empty string.
@@ -376,7 +386,7 @@ cyverse_isCurrentAction(*RuleBase, *Action, *SubjId) =
 cyverse_registerAction(*RuleBase, *Action, *SubjId) {
 	*key = _cyverse_mkActionKey(*RuleBase, *SubjId);
 
-	if (!cyverse_hasKey(temporaryStorage, *key)) {
+	if (!cyverse_hasKV(temporaryStorage, *key)) {
 		temporaryStorage."*key" = *Action;
 	}
 }

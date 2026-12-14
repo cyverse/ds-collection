@@ -184,20 +184,28 @@ class CyverseRmprefix(CyverseTestCase):
 class CyverseKeyvalpairMsTTests(CyverseTestCase):
     """Tests of `KEYVALPAIR_MS_T` functions"""
 
-    def test_cyverse_haskey_no_key(self):
-        """test cyverse_hasKey when key not present"""
+    @unittest.skip("not implemented")
+    def test_cyverse_kaskey_present(self):
+        """test cyverse_hasKey when key is present"""
+
+    @unittest.skip("not implemented")
+    def test_cyverse_kaskey_absent(self):
+        """test cyverse_hasKey when key is absent"""
+
+    def test_cyverse_haskv_no_key(self):
+        """test cyverse_hasKV when key not present"""
         rule_src = """
             *kvp.key = 'val';
-            writeLine('stdout', if cyverse_hasKey(*kvp, 'missing') then 'true' else 'false');
+            writeLine('stdout', if cyverse_hasKV(*kvp, 'missing') then 'true' else 'false');
         """
         self.assertEqual(
             self.exec_rule(self.mk_rule(rule_src), IrodsType.BOOLEAN), IrodsVal.boolean(False))
 
-    def test_cyverse_haskey_key(self):
-        """test cyverse_hasKey when key present"""
+    def test_cyverse_haskv_key(self):
+        """test cyverse_hasKV when key present"""
         rule_src = """
             *kvp.key = 'val';
-            writeLine('stdout', if cyverse_hasKey(*kvp, 'key') then 'true' else 'false');
+            writeLine('stdout', if cyverse_hasKV(*kvp, 'key') then 'true' else 'false');
         """
         self.assertEqual(
             self.exec_rule(self.mk_rule(rule_src), IrodsType.BOOLEAN), IrodsVal.boolean(True))

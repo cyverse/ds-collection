@@ -227,9 +227,23 @@ class TestChksumrepl(IrodsTestCase):
         self.exec_rule(self.mk_rule(rule_src), IrodsType.NONE)
 
 
-@test_rules.unimplemented
 class TestNeedschecksum(IrodsTestCase):
     """Tests of _cyverse_logic_needsChecksum"""
+
+    def test_regchksum(self):
+        """Test regChksum flag set"""
+        self.fn_test(
+            '_cyverse_logic_needsChecksum',
+            [IrodsVal.key_val_pair({'regChksum': ''})],
+            IrodsVal.boolean(False))
+
+    @unittest.skip("not implemented")
+    def test_verifychksum(self):
+        """Test verifyChksum flag set"""
+
+    @unittest.skip("not implemented")
+    def test_no_chksum_flags(self):
+        """Test neither regChksum nor verifyChksum flags set"""
 
 
 class TestChecksums(IrodsTestCase):

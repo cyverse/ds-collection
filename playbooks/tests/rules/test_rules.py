@@ -585,7 +585,18 @@ class IrodsTestCase(TestCase):
             args     the list of input parameters to pass to the function
             exp_res  the expected result of the function call
         """
-        irods_fn = f"*resp = {fn}({', '.join(map(repr, args))});"
+        setup_lines = []
+        fn_args = []
+        for i, arg in enumerate(args):
+            if arg.type == IrodsType.KEY_VAL_PAIR:
+                var = f"*_kvp{i}"
+                kvp_str = repr(arg).replace("++++", "%")
+                setup_lines.append(f'msiString2KeyValPair("{kvp_str}", {var});')
+                fn_args.append(var)
+            else:
+                fn_args.append(repr(arg))
+        setup = "\n".join(setup_lines)
+        irods_fn = f"*resp = {fn}({', '.join(fn_args)});"
         if exp_res.type == IrodsType.LIST_STRING:
             irods_res_fmt = """
                 *res = "";
@@ -605,6 +616,7 @@ class IrodsTestCase(TestCase):
         else:
             irods_res_fmt = "*res = *resp;"
         rule_src = f"""
+            {setup}
             {irods_fn}
             {irods_res_fmt}
             writeLine('stdout', *res);
