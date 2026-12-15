@@ -2010,14 +2010,14 @@ cyverse_logic_acPostProcForCollCreate(*CollPath, *ClientUsername, *ClientZone) {
 #
 cyverse_logic_acDeleteUser(*UserNameClient, *RodsZoneClient, *OtherUserName) {
 	*trash = '/' ++ *RodsZoneClient ++ '/trash/home';
-	acDeleteCollByAdminIfPresent(*trash, *OtherUserName);
 	_cyverse_logic_handleAdmCollDelete(
 		*trash ++ '/' ++ *OtherUserName, *UserNameClient, *RodsZoneClient );
+	acDeleteCollByAdminIfPresent(*trash, *OtherUserName);
 
 	*home = '/' ++ *RodsZoneClient ++ '/home';
-	acDeleteCollByAdminIfPresent(*home, *OtherUserName);
 	_cyverse_logic_handleAdmCollDelete(
 		*home ++ '/' ++ *OtherUserName, *UserNameClient, *RodsZoneClient );
+	acDeleteCollByAdminIfPresent(*home, *OtherUserName);
 }
 
 # This rule stores the name UUID of a collection that is about to be deleted for

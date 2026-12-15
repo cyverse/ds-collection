@@ -237,13 +237,19 @@ class TestNeedschecksum(IrodsTestCase):
             [IrodsVal.key_val_pair({'regChksum': ''})],
             IrodsVal.boolean(False))
 
-    @unittest.skip("not implemented")
     def test_verifychksum(self):
         """Test verifyChksum flag set"""
+        self.fn_test(
+            '_cyverse_logic_needsChecksum',
+            [IrodsVal.key_val_pair({'verifyChksum': ''})],
+            IrodsVal.boolean(False))
 
-    @unittest.skip("not implemented")
     def test_no_chksum_flags(self):
         """Test neither regChksum nor verifyChksum flags set"""
+        self.fn_test(
+            '_cyverse_logic_needsChecksum',
+            [IrodsVal.key_val_pair({})],
+            IrodsVal.boolean(True))
 
 
 class TestChecksums(IrodsTestCase):
