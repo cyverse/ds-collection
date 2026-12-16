@@ -188,6 +188,7 @@ Variable                                   | Required | Default                 
 `webdav_cache_size`                        | no       | 1000                                 |         | The maximum size in mebibytes the cache can be
 `webdav_cache_ttl_fraction`                | no       | 0.1                                  |         | The fraction elapsed time since the last-modified time of a file for cache TTL (Time-to-live) configuration
 `webdav_canonical_hostname`                | no       | localhost                            |         | The FQDN or IP address of the WebDAV service.
+`webdav_davrods_release`                   | no       | `{{ irods_version }}_1.5.0`          |         | The release of davrods used by webdav.
 `webdav_irods_access_limit`                | no       |                                      |         | If defined, the upper limit on the number of simultaneous requests that will be served by davrods
 `webdav_irods_host`                        | no       | localhost                            |         | The host name of the iRODS catalog provider WebDAV will use
 `webdav_irods_password`                    | yes      |                                      |         | The password of the purgeman irods user

@@ -150,7 +150,10 @@
   hosts: webdav
   become: true
   vars_files:
+    - ../group_vars/all/irods.yml
     - ../group_vars/all/webdav.yml
+  vars:
+    __irods_version: "{{ _webdav_davrods_release | split('_') | first }}"
   tasks:
     - name: Test TLS file directory creation
       ansible.builtin.stat:
@@ -285,12 +288,8 @@
     - name: Test davrods and its irods-runtime installed
       ansible.builtin.assert:
         that:
-          - >-
-            ansible_facts.packages['davrods'] | map(attribute='version') | list
-            == [_webdav_davrods_release]
-          - >-
-            ansible_facts.packages['irods-runtime'] | map(attribute='version') | list
-            == [_webdav_davrods_irods_version]
+          - ansible_facts.packages['davrods'] | map(attribute='version') | first  == _webdav_davrods_release
+          - ansible_facts.packages['irods-runtime'] | map(attribute='version') | first == __irods_version
 
     - name: Test install iRODS package repository signing key
       ansible.builtin.shell:
@@ -318,9 +317,9 @@
         cmd: |
           set -o pipefail
           if ! yum versionlock list \
-            | grep --quiet '^irods-runtime-0:{{ _webdav_davrods_irods_version | regex_escape }}-'
+            | grep --quiet '^irods-runtime-0:{{ __irods_version | regex_escape }}-'
           then
-            printf 'irods-runtime not locked to {{ _webdav_davrods_irods_version }}\n' >&2
+            printf 'irods-runtime not locked to {{ __irods_version }}\n' >&2
             exit 1
           fi
       changed_when: false

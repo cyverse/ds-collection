@@ -2,6 +2,8 @@
 - name: Install and configure apache
   hosts: webdav
   become: true
+  vars:
+    _davrods_irods_version: "{{ _webdav_davrods_release | split('_') | first }}"
   roles:
     - role: geerlingguy.apache
       vars:
@@ -237,7 +239,7 @@
           - ansible_distribution_major_version in ['8', '9']
         fail_msg: >-
           WebDAV hosts must run on EL8 or EL9. davrods {{ _webdav_davrods_release }} needs
-          irods-runtime {{ _webdav_davrods_irods_version }}, which iRODS publishes only for those.
+          irods-runtime {{ _davrods_irods_version }}, which iRODS publishes only for those.
 
     - name: Install prerequisites for selinux_permissive
       when: ansible_selinux.status == 'enabled'
@@ -364,7 +366,7 @@
             fi
             pkg="${BASH_REMATCH[1]}"
             ver="${BASH_REMATCH[2]}"
-            if [[ "$pkg" != irods-runtime || "$ver" != '{{ _webdav_davrods_irods_version }}' ]]; then
+            if [[ "$pkg" != irods-runtime || "$ver" != '{{ _davrods_irods_version }}' ]]; then
               dnf versionlock delete "$pkg" > /dev/null
               echo changed
             fi
