@@ -1,7 +1,7 @@
 ---
 - name: Replication | create replication user
   community.postgresql.postgresql_user:
-    db: "{{ postgresql_db }}"
+    login_db: "{{ postgresql_db }}"
     port: "{{ postgresql_listen_port }}"
     name: "{{ postgresql_replication_username }}"
     role_attr_flags: replication
@@ -12,7 +12,7 @@
 
 # Every run with postgresql_destroy_default_db_on_init rebuilds the secondary from the primary.
 - name: Replication | start
-  when: postgresql_upstream_node and postgresql_destroy_default_db_on_init
+  when: postgresql_upstream_node is truthy and postgresql_destroy_default_db_on_init
   tags:
     - non_idempotent
   block:

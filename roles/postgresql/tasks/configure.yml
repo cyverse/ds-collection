@@ -74,4 +74,4 @@
     owner: postgres
     group: postgres
     mode: "0600"
-  when: postgresql_upstream_node or postgresql_downstream_nodes|length > 0
+  when: postgresql_upstream_node is truthy or postgresql_downstream_nodes|length > 0
