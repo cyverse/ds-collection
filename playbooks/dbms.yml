@@ -14,6 +14,16 @@
           - transparent_hugepage=never
       tags: no_testing
 
+    - role: cyverse.ds.firewalld
+      vars:
+        firewalld_service_name: icat
+        firewalld_service_ports: "{{ _dbms_port }}"
+        firewalld_admin_hosts: "{{ _admin_hosts }}"
+        firewalld_system_hosts:
+          - "{{ groups['dbms'] }}"
+          - "{{ groups['irods_catalog'] }}"
+        firewalld_external_hosts: "{{ _dbms_external_clients }}"
+
 - name: Set up primary DBMS
   hosts: dbms_primary
   become: true

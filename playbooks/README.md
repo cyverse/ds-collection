@@ -39,6 +39,7 @@ Variable                                   | Required | Default                 
 `dbms_checkpoint_timeout`                  | no       | 15                                   |         | WAL checkpoint timeout in minutes
 `dbms_effective_cache_size`                | no       | _see comment_                        |         | the value the query planner uses to estimate the total size of data caches in GiB, the default in 50% of the total memory
 `dbms_effective_io_concurrency`            | no       | 200                                  |         | the number of concurrent disk I/O operations that can be executed simultaneously
+`dbms_external_clients`                    | no       | []                                   |         | The set of hosts external to the Data Store that access the ICAT DBMS, FQDN, IP address, or CIDR
 `dbms_irods_password`                      | yes      |                                      |         | the password used to authenticate the iRODS PostgreSQL account
 `dbms_irods_username`                      | no       | irods                                |         | the PostgreSQL account iRODS uses to connect to the ICAT DB
 `dbms_log_line_prefix`                     | no       | < %m %r >                            |         | PostgreSQL log message prefix (see PostgreSQL documentation for possible values)

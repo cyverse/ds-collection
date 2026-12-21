@@ -7,6 +7,8 @@ _dbms_checkpoint_timeout: "{{ dbms_checkpoint_timeout | d(15) }}"
 
 _dbms_effective_io_concurrency: "{{ dbms_effective_io_concurrency | d(200) }}"
 
+_dbms_external_clients: "{{ dbms_external_clients | d([]) }}"
+
 _dbms_log_line_prefix: "{{ dbms_log_line_prefix | d('< %m %r >') }}"
 _dbms_log_min_duration: "{{ dbms_log_min_duration | d(1000) }}"
 

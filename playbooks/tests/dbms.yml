@@ -1,4 +1,13 @@
 ---
+- name: Test prepare for PostgreSQL
+  hosts: localhost
+  gather_facts: false
+  run_once: true
+  tasks:
+    - name: Verify firewall configuration
+      ansible.builtin.debug:
+        msg: 'TODO: implement'
+
 - name: Test postgresql role default template expansion
   hosts: localhost
   gather_facts: false

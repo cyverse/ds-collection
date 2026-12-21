@@ -1,4 +1,7 @@
 ---
+dbms_external_clients:
+  - 128.196.38.31
+
 dbms_irods_username: irodsuser
 dbms_irods_password: "{{ irods_icat_password }}"
 
