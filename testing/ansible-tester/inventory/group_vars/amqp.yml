@@ -1,0 +1,3 @@
+---
+amqp_external_clients:
+  - 128.196.38.31
