@@ -3,3 +3,4 @@
   ansible.builtin.service:
     name: firewalld
     state: reloaded
+  when: _firewalld_started is defined

@@ -26,7 +26,10 @@
     name: firewalld
     enabled: true
     state: started
-  tags: molecule-idempotence-notest
+  register: _firewalld_started
+  tags:
+    - molecule-idempotence-notest
+    - no_testing
 
 - name: Install service description
   ansible.builtin.template:
