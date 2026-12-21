@@ -1,0 +1,11 @@
+---
+- name: Test set up RabbitMQ broker
+  hosts: amqp
+  tasks:
+    - name: Verify firwall is configured correctly
+      ansible.builtin.debug:
+        msg: 'TODO: implement'
+
+    - name: Verify RabbitMQ configuration
+      ansible.builtin.debug:
+        msg: 'TODO: implement'
