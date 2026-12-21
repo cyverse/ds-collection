@@ -15,18 +15,16 @@
 set -o errexit -o nounset -o pipefail
 
 EXEC_PATH="$(readlink -f "$0")"
-readonly EXEC_PATH
+EXEC_DIR="$(dirname "$EXEC_PATH")"
+readonly EXEC_PATH EXEC_DIR
 
 #shellcheck source=testing/portability.sh
-. "$(dirname "$EXEC_PATH")"/../portability.sh
+source "$EXEC_DIR"/../portability.sh
 
 
 main()
 {
   portability::use_docker_builder
-
-  local baseDir
-  baseDir="$(dirname "$EXEC_PATH")"
 
   local cfg="$*"
 
@@ -40,27 +38,29 @@ main()
   fi
 
   # shellcheck disable=SC1090
-  . "$cfg"
+  source "$cfg"
+
+  local oses=(
+    alma8       alma8-systemd
+    alma9       alma9-systemd
+    alma10      alma10-systemd
+    ubuntu2004  ubuntu2004-systemd
+    ubuntu2204  ubuntu2204-systemd
+    ubuntu2404  ubuntu2404-systemd
+  )
 
   local os
-  for os in \
-    alma10 alma10-systemd alma9 alma9-systemd alma8 alma8-systemd \
-    ubuntu2004 ubuntu2004-systemd ubuntu2204 ubuntu2204-systemd ubuntu2404 ubuntu2404-systemd; do
+  for os in "${oses[@]}"; do
     local buildArgs=(
 #      --no-cache
-      --file="$baseDir"/base/Dockerfile."$os"
-      --platform=linux/amd64
-      --tag=test-env-base:"$os"
+      --file="$EXEC_DIR"/base/Dockerfile."$os" --platform=linux/amd64 --tag=test-env-base:"$os"
     )
 
-    docker buildx build "${buildArgs[@]}" "$baseDir"
+    docker buildx build "${buildArgs[@]}" "$EXEC_DIR"
   done
 
   local composeArgs=(
-    --file="$baseDir"/docker-compose.yml
-    --project-name="$ENV_NAME"
-    build
-#    --no-cache
+    --file="$EXEC_DIR"/docker-compose.yml --project-name="$ENV_NAME" build #--no-cache
   )
 
   portability::compose "${composeArgs[@]}"
