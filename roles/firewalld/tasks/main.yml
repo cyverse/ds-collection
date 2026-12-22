@@ -1,8 +1,13 @@
 ---
+- name: Determine OS distribution
+  ansible.builtin.setup:
+    gather_subset:
+      - distribution
+
 - name: Ensure ansible required packages installed
   ansible.builtin.package:
     name:
-      - iproute2
+      - "{{ 'iproute2' if ansible_distribution == 'Ubuntu' else 'iproute' }}"
       - python3-firewall
     state: present
 

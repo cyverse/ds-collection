@@ -6,10 +6,17 @@ dependency:
 driver:
   name: docker
 platforms:
-  - name: instance
-    image: firewalld
+  - name: almalinux
+    image: firewalld-almalinux
     pre_build_image: false
-    dockerfile: Dockerfile
+    dockerfile: Dockerfile.almalinux
+    command: /usr/sbin/init
+    cgroupns_mode: private
+    privileged: true
+  - name: ubuntu
+    image: firewalld-ubuntu
+    pre_build_image: false
+    dockerfile: Dockerfile.ubuntu
     command: /lib/systemd/systemd
     cgroupns_mode: private
     privileged: true

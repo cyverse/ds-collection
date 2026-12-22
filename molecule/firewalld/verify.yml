@@ -95,11 +95,19 @@
     - name: Retrieve installed package info
       ansible.builtin.package_facts:
 
+    - name: Retrieve host info
+      ansible.builtin.setup:
+        gather_subset:
+          - distribution
+
     - name: Verify ansible required packages installed
       ansible.builtin.assert:
         that:
           - "'firewalld' in ansible_facts.packages"
-          - "'iproute2' in ansible_facts.packages"
+          - >-
+            'iproute2' in ansible_facts.packages
+            if ansible_distribution == 'Ubuntu'
+            else 'iproute' in ansible_facts.packages
           - "'python3-firewall' in ansible_facts.packages"
 
     - name: Verify ufw not installed
