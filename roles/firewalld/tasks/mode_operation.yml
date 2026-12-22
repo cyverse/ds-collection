@@ -5,6 +5,7 @@
     insertbefore: '</zone>'
     line: '  <source ipset="{{ firewalld_service_name }}_system"/>'
     state: present
+  notify: Reload firewalld
 
 - name: Ensure no external access
   ansible.builtin.lineinfile:
@@ -12,3 +13,4 @@
     insertbefore: '</zone>'
     line: '  <source ipset="{{ firewalld_service_name }}_external"/>'
     state: present
+  notify: Reload firewalld
