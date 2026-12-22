@@ -49,7 +49,6 @@
           - varnish_service is search('-a :6081,HTTP')
           - varnish_service is search('-s file,/var/cache/varnish/varnish_cache.bin,1000M' | regex_escape)
 
-
 - name: Test WebDAV dav html template expansion
   hosts: localhost
   run_once: true
@@ -98,7 +97,6 @@
           - commons_index is search('<a href="/dav/tempZone/commons/">commons/</a>')
           - commons_index is search('<span class="zone-name">tempZone</span>')
 
-
 - name: Test WebDAV dav-anon html template expansion
   hosts: localhost
   run_once: true
@@ -145,7 +143,6 @@
           - commons_index is search('<a href="/dav-anon/tempZone/">tempZone/</a>')
           - commons_index is search('<a href="/dav-anon/tempZone/commons/">commons/</a>')
 
-
 - name: Test WebDAV server deposition
   hosts: webdav
   become: true
@@ -155,6 +152,70 @@
   vars:
     __irods_version: "{{ _webdav_davrods_release | split('_') | first }}"
   tasks:
+    - name: Verify firewall service name
+      ansible.builtin.stat:
+        path: /etc/firewalld/services/http.xml
+      register: resp
+      failed_when: not resp.stat.exists
+
+    - name: Retrieve firewall service description
+      ansible.builtin.slurp:
+        src: /etc/firewalld/services/http.xml
+      register: service_encoded
+
+    - name: Decode firewall service description
+      ansible.builtin.set_fact:
+        service: "{{ service_encoded.content | b64decode }}"
+
+    - name: Verify firewall service ports
+      ansible.builtin.assert:
+        that:
+          - service is search('<port protocol="tcp" port="80"/>')
+          - service is search('<port protocol="tcp" port="443"/>')
+
+    - name: Retrieve firewall admin ipset
+      ansible.builtin.slurp:
+        src: /etc/firewalld/ipsets/http_admin.xml
+      register: ipset_admin_encoded
+
+    - name: Decode firewall admin ipset
+      ansible.builtin.set_fact:
+        ipset_admin: "{{ ipset_admin_encoded.content | b64decode }}"
+
+    - name: Verify firewall admin hosts
+      ansible.builtin.assert:
+        that: ipset_admin is search('<entry>127.0.0.1</entry>')
+
+    - name: Retrieve firewall system ipset
+      ansible.builtin.slurp:
+        src: /etc/firewalld/ipsets/http_system.xml
+      register: ipset_system_encoded
+
+    - name: Decode firewall system ipset
+      ansible.builtin.set_fact:
+        ipset_system: "{{ ipset_system_encoded.content | b64decode }}"
+
+    - name: Verify firewall system hosts
+      ansible.builtin.assert:
+        that: >-
+          ipset_system is search('<entry>'
+          ~ (item if item | ansible.utils.ipaddr else lookup('dig', item))
+          ~ '</entry>')
+      loop: "{{ groups['proxy'] }}"
+
+    - name: Retrieve firewall external ipset
+      ansible.builtin.slurp:
+        src: /etc/firewalld/ipsets/http_external.xml
+      register: ipset_external_encoded
+
+    - name: Decode firewall external ipset
+      ansible.builtin.set_fact:
+        ipset_external: "{{ ipset_external_encoded.content | b64decode }}"
+
+    - name: Verify external hosts
+      ansible.builtin.assert:
+        that: ipset_external is not search('<entry>')
+
     - name: Test TLS file directory creation
       ansible.builtin.stat:
         path: "{{ item }}"

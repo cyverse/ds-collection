@@ -5,6 +5,15 @@
   vars:
     _davrods_irods_version: "{{ _webdav_davrods_release | split('_') | first }}"
   roles:
+    - role: cyverse.ds.firewalld
+      vars:
+        firewalld_service_name: http
+        firewalld_service_ports:
+          - 80
+          - 443
+        firewalld_admin_hosts: "{{ _admin_hosts }}"
+        firewalld_system_hosts: "{{ groups['proxy'] }}"
+
     - role: geerlingguy.apache
       vars:
         apache_global_vhost_settings: |
