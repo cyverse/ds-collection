@@ -12,6 +12,23 @@
       tags:
         - no_testing
 
+- name: Setup firewall
+  hosts: irods_catalog
+  become: true
+  gather_facts: false
+  roles:
+    - role: cyverse.ds.firewalld
+      vars:
+        firewalld_service_name: irods_csp
+        firewalld_service_ports:
+          - "{{ _irods_zone_port }}"
+          - "{{ _irods_server_control_plane_port }}"
+          - "{{ _irods_server_port_range_start }}-{{ _irods_server_port_range_end }}"
+        firewalld_admin_hosts: "{{ _admin_hosts }}"
+        firewalld_system_hosts:
+          - "{{ groups['proxy'] }}"
+          - "{{ groups['irods_resource'] }}"
+
 - name: Provision catalog service provider
   ansible.builtin.import_playbook: irods_provision.yml
 
