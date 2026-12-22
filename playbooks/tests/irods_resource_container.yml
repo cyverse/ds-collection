@@ -2,6 +2,76 @@
 # REQUIREMENTS:
 #  inventory: hosts-containerized
 
+- name: Test setup firewall
+  hosts: irods_resource_container
+  become: true
+  tasks:
+    - name: Verify service name
+      ansible.builtin.stat:
+        path: /etc/firewalld/services/irods_rs.xml
+      register: resp
+      failed_when: not resp.stat.exists
+
+    - name: Retrieve service description
+      ansible.builtin.slurp:
+        src: /etc/firewalld/services/irods_rs.xml
+      register: service_encoded
+
+    - name: Decode service description
+      ansible.builtin.set_fact:
+        service: "{{ service_encoded.content | b64decode }}"
+
+    - name: Verify service ports
+      ansible.builtin.assert:
+        that:
+          - service is search('<port protocol="tcp" port="1247"/>')
+          - service is search('<port protocol="tcp" port="1248"/>')
+          - service is search('<port protocol="tcp" port="20000-20009"/>')
+          - service is search('<port protocol="udp" port="20000-20009"/>')
+
+    - name: Retrieve admin ipset
+      ansible.builtin.slurp:
+        src: /etc/firewalld/ipsets/irods_rs_admin.xml
+      register: ipset_admin_encoded
+
+    - name: Decode admin ipset
+      ansible.builtin.set_fact:
+        ipset_admin: "{{ ipset_admin_encoded.content | b64decode }}"
+
+    - name: Verify admin hosts
+      ansible.builtin.assert:
+        that: ipset_admin is search('<entry>127.0.0.1</entry>')
+
+    - name: Retrieve system ipset
+      ansible.builtin.slurp:
+        src: /etc/firewalld/ipsets/irods_rs_system.xml
+      register: ipset_system_encoded
+
+    - name: Decode system ipset
+      ansible.builtin.set_fact:
+        ipset_system: "{{ ipset_system_encoded.content | b64decode }}"
+
+    - name: Verify system hosts
+      ansible.builtin.assert:
+        that: >-
+          ipset_system is search('<entry>'
+          ~ (item if item | ansible.utils.ipaddr else lookup('dig', item))
+          ~ '</entry>')
+      loop: "{{ groups['irods'] }}"
+
+    - name: Retrieve external ipset
+      ansible.builtin.slurp:
+        src: /etc/firewalld/ipsets/irods_rs_external.xml
+      register: ipset_external_encoded
+
+    - name: Decode external ipset
+      ansible.builtin.set_fact:
+        ipset_external: "{{ ipset_external_encoded.content | b64decode }}"
+
+    - name: Verify external hosts
+      ansible.builtin.assert:
+        that: ipset_external is search('<entry>0.0.0.0/0</entry>')
+
 - name: Test default template expansions
   hosts: localhost
   gather_facts: false

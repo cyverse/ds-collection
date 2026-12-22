@@ -1,9 +1,22 @@
 ---
-- name: Prepare docker repository
+- name: Prepare resource server
   hosts: irods_resource_container
   become: true
   vars_files:
     - vars/irods_resource_cfg.yml
+  roles:
+    - role: cyverse.ds.firewalld
+      vars:
+        firewalld_service_name: irods_rs
+        firewalld_service_ports:
+          - "{{ _irods_zone_port }}/tcp"
+          - "{{ _irods_server_control_plane_port }}/tcp"
+          - "{{ _irods_server_port_range_start }}-{{ _irods_server_port_range_end }}/tcp"
+          - "{{ _irods_server_port_range_start }}-{{ _irods_server_port_range_end }}/udp"
+        firewalld_admin_hosts: "{{ _admin_hosts }}"
+        firewalld_system_hosts: "{{ groups['irods'] }}"
+        firewalld_external_hosts: 0.0.0.0/0
+
   pre_tasks:
     - name: Check the release's rule bases
       ansible.builtin.import_tasks: tasks/irods/check_release_rulebases.yml
@@ -13,8 +26,8 @@
         that:
           - _irods_default_vault is string and _irods_default_vault is match('/')
         fail_msg: >-
-          The resource server's container bind mounts its vault from the host, so irods_default_vault
-          must be set to an absolute path.
+          The resource server's container bind mounts its vault from the host, so
+          irods_default_vault must be set to an absolute path.
 
     - name: Look up the release the server's image has
       ansible.builtin.import_tasks: tasks/irods/container_release.yml
@@ -24,8 +37,8 @@
       ansible.builtin.assert:
         that: _irods_container_release is version(_irods_version, '<=')
         fail_msg: >-
-          The containerized iRODS server's image is for iRODS {{ _irods_container_release }}, which is
-          later than irods_version, {{ _irods_version }}. iRODS can't be downgraded.
+          The containerized iRODS server's image is for iRODS {{ _irods_container_release }}, which
+          is later than irods_version, {{ _irods_version }}. iRODS can't be downgraded.
         quiet: true
 
     - name: Set up Docker repository on AlmaLinux
@@ -144,8 +157,8 @@
         - /etc/irods
         - /var/lib/irods/.irods
 
-    # The container mounts this read-only, but irods_cfg.yml protects it from the service account
-    # anyway, and the two playbooks have to agree.
+    # The container mounts this read-only, but irods_cfg.yml protects it from
+    # the service account anyway, and the two playbooks have to agree.
     - name: Create the command script directory
       ansible.builtin.file:
         path: /var/lib/irods/msiExecCmd_bin
@@ -184,8 +197,9 @@
         group: "{{ _irods_service_group_name }}"
         mode: u+r
 
-    # irods_cfg.yml configures these servers too, with the same settings. The running container
-    # only picks up a change when it restarts, but one compose just started already has it.
+    # irods_cfg.yml configures these servers too, with the same settings. The
+    # running container only picks up a change when it restarts, but one compose
+    # just started already has it.
     - name: Generate iRODS config files
       ansible.builtin.import_role:
         name: cyverse.ds.irods_cfg
@@ -222,7 +236,8 @@
         database: group
         key: "{{ _irods_service_group_name }}"
 
-    # The image gives its irods account and group these IDs, so it can use what the host's own.
+    # The image gives its irods account and group these IDs, so it can use what
+    # the host's own.
     - name: Set irods user uid and gid
       ansible.builtin.set_fact:
         _irods_host_gid: "{{ getent_group[_irods_service_group_name][1] }}"
@@ -272,8 +287,9 @@
         dest: /etc/logrotate.d/irods
         mode: u+r
 
-    # Otherwise, a changed image source, .env or compose file would start the container from the old
-    # image with the new configuration, as would a rerun after an upgrade failed before this.
+    # Otherwise, a changed image source, .env or compose file would start the
+    # container from the old image with the new configuration, as would a rerun
+    # after an upgrade failed before this.
     - name: Start docker image
       community.docker.docker_compose_v2:
         project_src: /var/lib/irods

@@ -1,7 +1,76 @@
 ---
+- name: Test setup firewall
+  hosts: irods_resource_native
+  become: true
+  tasks:
+    - name: Verify service name
+      ansible.builtin.stat:
+        path: /etc/firewalld/services/irods_rs.xml
+      register: resp
+      failed_when: not resp.stat.exists
+
+    - name: Retrieve service description
+      ansible.builtin.slurp:
+        src: /etc/firewalld/services/irods_rs.xml
+      register: service_encoded
+
+    - name: Decode service description
+      ansible.builtin.set_fact:
+        service: "{{ service_encoded.content | b64decode }}"
+
+    - name: Verify service ports
+      ansible.builtin.assert:
+        that:
+          - service is search('<port protocol="tcp" port="1247"/>')
+          - service is search('<port protocol="tcp" port="1248"/>')
+          - service is search('<port protocol="tcp" port="20000-20009"/>')
+          - service is search('<port protocol="udp" port="20000-20009"/>')
+
+    - name: Retrieve admin ipset
+      ansible.builtin.slurp:
+        src: /etc/firewalld/ipsets/irods_rs_admin.xml
+      register: ipset_admin_encoded
+
+    - name: Decode admin ipset
+      ansible.builtin.set_fact:
+        ipset_admin: "{{ ipset_admin_encoded.content | b64decode }}"
+
+    - name: Verify admin hosts
+      ansible.builtin.assert:
+        that: ipset_admin is search('<entry>127.0.0.1</entry>')
+
+    - name: Retrieve system ipset
+      ansible.builtin.slurp:
+        src: /etc/firewalld/ipsets/irods_rs_system.xml
+      register: ipset_system_encoded
+
+    - name: Decode system ipset
+      ansible.builtin.set_fact:
+        ipset_system: "{{ ipset_system_encoded.content | b64decode }}"
+
+    - name: Verify system hosts
+      ansible.builtin.assert:
+        that: >-
+          ipset_system is search('<entry>'
+          ~ (item if item | ansible.utils.ipaddr else lookup('dig', item))
+          ~ '</entry>')
+      loop: "{{ groups['irods'] }}"
+
+    - name: Retrieve external ipset
+      ansible.builtin.slurp:
+        src: /etc/firewalld/ipsets/irods_rs_external.xml
+      register: ipset_external_encoded
+
+    - name: Decode external ipset
+      ansible.builtin.set_fact:
+        ipset_external: "{{ ipset_external_encoded.content | b64decode }}"
+
+    - name: Verify external hosts
+      ansible.builtin.assert:
+        that: ipset_external is search('<entry>0.0.0.0/0</entry>')
+
 - name: Test provisioning
   ansible.builtin.import_playbook: irods_provision.yml
-
 
 - name: Test ensure irods owns what it is supposed to
   hosts: irods_resource:!unmanaged_systems
@@ -20,10 +89,8 @@
     - name: Test the command scripts are protected
       ansible.builtin.import_tasks: tasks/irods/test_cmd_scripts_protected.yml
 
-
 - name: Test rule template expansion
   ansible.builtin.import_playbook: irods_rule_templates.yml
-
 
 - name: Test common file deposition
   hosts: irods_resource_native:!irods_catalog
@@ -174,7 +241,6 @@
           - server_config.host_resolution.host_entries[0].addresses[1] == 'alias-1'
           - server_config.host_resolution.host_entries[0].addresses[2] == 'alias-2'
 
-
 - name: Test bootstrap iRODS start
   hosts: dstesting-consumer_unconfigured-1.dstesting_default
   become: true
@@ -234,7 +300,6 @@
     - name: Verify iRODS running
       ansible.builtin.import_tasks: tasks/irods/test_running.yml
 
-
 - name: Test the S3 resource plugin stores data in S3
   hosts: irods_resource_native:!irods_catalog
   become: true
@@ -258,20 +323,22 @@
     s3_list_url: http://{{ s3_endpoint }}/{{ s3_bucket }}?prefix={{ s3_key_prefix | urlencode }}
     s3_resource: s3Test_{{ inventory_hostname_short | replace('-', '_') }}
     s3_vault: /{{ s3_bucket }}/{{ inventory_hostname_short }}
-    # The replication and checksum rules can schedule delayed rules for the test object, and those
-    # would race the overwrite and the removal. iqstat doesn't show rule arguments, so this waits for
-    # every pending rule of those kinds.
+    # The replication and checksum rules can schedule delayed rules for the test
+    # object, and those would race the overwrite and the removal. iqstat doesn't
+    # show rule arguments, so this waits for every pending rule of those kinds.
     wait_for_delayed_rules: |
       wait_for_delayed_rules() {
         local rules
         for _ in {1..60}; do
           rules="$(iqstat -a)"
-          if ! grep --quiet --extended-regexp -- '^[0-9]+ +(cyverse_repl_|cyverse_logic_chksumRepl)' <<< "$rules"; then
+          if ! grep --quiet --extended-regexp -- '^[0-9]+ +(cyverse_repl_|cyverse_logic_chksumRepl)' <<< "$rules"
+          then
             return 0
           fi
           sleep 2
         done
-        printf 'delayed replication or checksum rules were still pending after 2 minutes; see the delay server log on the catalog provider\n' >&2
+        printf 'delayed replication or checksum rules were still pending after 2 minutes;' >&2
+        printf ' see the delay server log on the catalog provider\n' >&2
         return 1
       }
   tasks:
@@ -308,8 +375,9 @@
               - "{{ s3_context | join(';') }}"
           changed_when: true
 
-        # 40 MB is over the 32 MB single-buffer limit, so the first put uses parallel transfer and a
-        # multipart upload, and the 5 kB overwrite uses a single buffer.
+        # 40 MB is over the 32 MB single-buffer limit, so the first put uses
+        # parallel transfer and a multipart upload, and the 5 kB overwrite uses
+        # a single buffer.
         - name: Move data through the S3 resource
           ansible.builtin.shell:
             executable: /bin/bash
@@ -346,7 +414,8 @@
             url: "{{ s3_list_url }}"
             return_content: true
           register: response
-          failed_when: response.content is not search('<Key>' ~ s3_key_prefix ~ '.*s3-test\.dat</Key>')
+          failed_when: >-
+            response.content is not search('<Key>' ~ s3_key_prefix ~ '.*s3-test\.dat</Key>')
 
         - name: Remove the data object
           ansible.builtin.command: irm -f s3-test.dat
@@ -375,7 +444,6 @@
           ansible.builtin.file:
             path: "{{ s3_keypair }}"
             state: absent
-
 
 - name: Test storage resource creation
   ansible.builtin.import_playbook: irods_storage_resources.yml

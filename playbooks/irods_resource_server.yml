@@ -1,7 +1,27 @@
 ---
+# NB: To test this playbook in the testing environment, the
+#     `hosts-unconfigured-consumer` inventory must be used, and the
+#     `irods_runtime_init` playbook must be run first. E.g.,
+#     `testing/test-playbook -I hosts-unconfigured-consumer -P irods_resource_server -S irods_runtime_init`.
+
+- name: Setup firewall
+  hosts: irods_resource_native:!irods_catalog
+  become: true
+  roles:
+    - role: cyverse.ds.firewalld
+      vars:
+        firewalld_service_name: irods_rs
+        firewalld_service_ports:
+          - "{{ _irods_zone_port }}/tcp"
+          - "{{ _irods_server_control_plane_port }}/tcp"
+          - "{{ _irods_server_port_range_start }}-{{ _irods_server_port_range_end }}/tcp"
+          - "{{ _irods_server_port_range_start }}-{{ _irods_server_port_range_end }}/udp"
+        firewalld_admin_hosts: "{{ _admin_hosts }}"
+        firewalld_system_hosts: "{{ groups['irods'] }}"
+        firewalld_external_hosts: 0.0.0.0/0
+
 - name: Provision
   ansible.builtin.import_playbook: irods_provision.yml
-
 
 - name: Ensure catalog service providers are started
   hosts: irods_catalog
@@ -10,7 +30,6 @@
   tasks:
     - name: Start iRODS
       cyverse.ds.irods_ctl:
-
 
 - name: Create clerver user
   hosts: irods_resource_native:!irods_catalog
@@ -44,7 +63,6 @@
         admin_password: "{{ admin_password }}"
         zone: "{{ _irods_zone_name }}"
 
-
 # XXX: This can be removed after upgrading to iRODS 5.1.0
 - name: TAR slip workaround | let iRODS setup own the command scripts
   hosts: irods_resource_native:!irods_catalog
@@ -54,7 +72,6 @@
     - name: Unprotect the command scripts for setup
       ansible.builtin.import_tasks: tasks/irods/unprotect_cmd_scripts_for_setup.yml
 # XXX: ^^^
-
 
 - name: Configure iRODS
   hosts: irods_resource_native:!irods_catalog
@@ -117,7 +134,6 @@
     - name: Start iRODS
       cyverse.ds.irods_ctl:
 
-
 # XXX: After upgrading to iRODS 5.1.0, the irods_cfg role can deploy the command scripts again.
 - name: TAR slip workaround | deploy the command scripts
   hosts: irods_resource_native:!irods_catalog
@@ -127,7 +143,6 @@
     - name: Deploy the command scripts
       ansible.builtin.import_tasks: tasks/irods/deploy_cmd_scripts.yml
 # XXX: ^^^
-
 
 - name: Create storage resources
   ansible.builtin.import_playbook: irods_storage_resources.yml
