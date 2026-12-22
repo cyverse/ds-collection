@@ -45,7 +45,6 @@
           - sftpgo_json.httpd.bindings[0].port == 18023
           - sftpgo_json.sftpd.bindings[0].port == 2022
 
-
 - name: Test custom template expansion
   hosts: localhost
   gather_facts: false
@@ -54,6 +53,7 @@
     - group_vars/sftp/cfg.yml
   vars:
     sftpgo_conf: "{{ lookup('ansible.builtin.template', '../templates/sftp/etc/sftpgo/sftpgo.conf.j2') }}"
+    sftpgo_json: "{{ lookup('ansible.builtin.template', '../templates/sftp/etc/sftpgo/sftpgo.json.j2') }}"
   tasks:
     - name: Verify sftpgo.conf expands correctly
       ansible.builtin.assert:
@@ -63,20 +63,34 @@
           - sftpgo_conf is search('SFTPGO_HOME_PATH=/vault/data')
 
     - name: Test sftpgo.json contents
+      ansible.builtin.assert:
+        that:
+          - sftpgo_json.common.proxy_allowed[0] == '127.0.0.1'
+          - sftpgo_json.common.proxy_allowed[1] == '206.207.252.35'
+
+    - name: Test sftpgo.json common section
       ansible.builtin.debug:
         msg: "TODO: implement for {{ item }}"
       loop:
-        - common
+        - defender
+
+    - name: Test sftpgo.json sections
+      ansible.builtin.debug:
+        msg: "TODO: implement for {{ item }}"
+      loop:
         - sftpgo
         - data_provider
         - httpd
         - command
 
-
 - name: Test sftp playbook
   hosts: sftp
   strategy: linear
   tasks:
+    - name: Test firewall setup
+      ansible.builtin.debug:
+        msg: "TODO: implement"
+
     - name: Test ensure required config tools are installed
       ansible.builtin.debug:
         msg: "TODO: implement"
@@ -186,7 +200,6 @@
       ansible.builtin.debug:
         msg: TODO implement
 
-
 - name: Test the sftpgo service and its API key
   hosts: sftp
   become: true
@@ -209,8 +222,8 @@
         /etc/sftpgo/sftpgo.json
       changed_when: false
 
-    # The admin list needs admin credentials, so rejecting the key with its last character changed
-    # shows the real key is what's accepted.
+    # The admin list needs admin credentials, so rejecting the key with its last
+    # character changed shows the real key is what's accepted.
     - name: Test the API key authenticates
       ansible.builtin.shell:
         executable: /bin/bash
@@ -220,7 +233,8 @@
             '.command.commands[0].env[] | select(startswith("SFTPGO_API_KEY=")) | ltrimstr("SFTPGO_API_KEY=")' \
             /etc/sftpgo/sftpgo.json)"
           admins_status() {
-            curl --silent --output /dev/null --write-out '%{http_code}' --header "X-SFTPGO-API-KEY: $1" \
+            curl --silent \
+              --output /dev/null --write-out '%{http_code}' --header "X-SFTPGO-API-KEY: $1" \
               http://localhost:{{ _sftp_admin_ui_port }}/api/v2/admins
           }
           if [[ "$key" == *A ]]; then

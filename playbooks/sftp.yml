@@ -3,6 +3,14 @@
   hosts: sftp
   strategy: linear
   become: true
+  roles:
+    - role: cyverse.ds.firewalld
+      vars:
+        firewalld_service_name: sftp
+        firewalld_service_ports: "{{ _sftp_port }}"
+        firewalld_admin_hosts: "{{ _admin_hosts }}"
+        firewalld_system_hosts: "{{ groups['proxy'] }}"
+
   tasks:
     - name: Update package list
       ansible.builtin.apt:
@@ -31,7 +39,7 @@
         zone: "{{ _sftp_irods_zone }}"
 
     - name: Place TLS certificate chain file
-      when: _sftp_admin_tls_cert_chain|bool and _sftp_admin_tls_cert_chain_file|bool
+      when: _sftp_admin_tls_cert_chain is truthy and _sftp_admin_tls_cert_chain_file is truthy
       ansible.builtin.copy:
         content: "{{ _sftp_admin_tls_cert_chain }}"
         dest: "{{ _sftp_admin_tls_cert_chain_file }}"
@@ -39,7 +47,7 @@
       notify: Restart sftpgo
 
     - name: Place TLS certificate key file
-      when: _sftp_admin_tls_cert_chain|bool and _sftp_admin_tls_cert_chain_file|bool
+      when: _sftp_admin_tls_cert_chain is truthy and _sftp_admin_tls_cert_chain_file is truthy
       ansible.builtin.copy:
         content: "{{ _sftp_admin_tls_key }}"
         dest: "{{ _sftp_admin_tls_key_file }}"
