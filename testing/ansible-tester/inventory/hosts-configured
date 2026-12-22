@@ -26,6 +26,9 @@ irods_resource_native
 [irods_resource_native]
 dstesting-consumer_configured-1.dstesting_default
 
+[proxy]
+dstesting-proxy-1.dstesting_default
+
 [webdav]
 dstesting-webdav_configured-1.dstesting_default
 
