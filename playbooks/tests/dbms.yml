@@ -1,10 +1,27 @@
 ---
 - name: Test prepare for PostgreSQL
-  hosts: localhost
-  gather_facts: false
-  run_once: true
+  hosts: dbms
+  become: true
   tasks:
-    - name: Verify firewall configuration
+    - name: Verify firewall service name
+      ansible.builtin.stat:
+        path: /etc/firewalld/services/postgresql.xml
+      register: resp
+      failed_when: not resp.stat.exists
+
+    - name: Verify firewall service ports
+      ansible.builtin.debug:
+        msg: 'TODO: implement'
+
+    - name: Verify firewall admin host
+      ansible.builtin.debug:
+        msg: 'TODO: implement'
+
+    - name: Verify firewall system hosts
+      ansible.builtin.debug:
+        msg: 'TODO: implement'
+
+    - name: Verify firewall external hosts
       ansible.builtin.debug:
         msg: 'TODO: implement'
 

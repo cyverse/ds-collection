@@ -16,7 +16,7 @@
 
     - role: cyverse.ds.firewalld
       vars:
-        firewalld_service_name: icat
+        firewalld_service_name: postgresql
         firewalld_service_ports: "{{ _dbms_port }}"
         firewalld_admin_hosts: "{{ _admin_hosts }}"
         firewalld_system_hosts:
