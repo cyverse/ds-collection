@@ -22,21 +22,18 @@
       - data.cyverse.org
       - 0.0.0.0/0
     ipset_admin: "{{ lookup('template', '../../roles/firewalld/templates/ipset_admin.xml.j2') }}"
-    ipset_external: "{{ lookup(
-      'template', '../../roles/firewalld/templates/ipset_external.xml.j2') }}"
+    ipset_external: "{{ lookup('template', '../../roles/firewalld/templates/ipset_external.xml.j2') }}"
     ipset_system: "{{ lookup('template', '../../roles/firewalld/templates/ipset_system.xml.j2') }}"
     service: "{{ lookup('template', '../../roles/firewalld/templates/service.xml.j2') }}"
     zone_block: "{{ lookup('template', '../../roles/firewalld/templates/zone_block.xml.j2') }}"
-    zone_maintenance: "{{ lookup(
-      'template', '../../roles/firewalld/templates/zone_maintenance.xml.j2') }}"
-    zone_operation: "{{ lookup(
-      'template', '../../roles/firewalld/templates/zone_operation.xml.j2') }}"
+    zone_main: "{{ lookup('template', '../../roles/firewalld/templates/zone_main.xml.j2') }}"
+    zone_op: "{{ lookup('template', '../../roles/firewalld/templates/zone_op.xml.j2') }}"
   tasks:
     - name: Verify contents of ipsets/admin.xml
       ansible.builtin.assert:
         that:
           - ipset_admin is search('<!--[^>]+Ansible managed:[^<]+-->')
-          - ipset_admin is search('<short>test_svc_admin</short>')
+          - ipset_admin is search('<short>test_svc administration</short>')
           - ipset_admin is search('<entry>1.1.1.1</entry>')
           - ipset_admin is search('<entry>206.207.252.35</entry>')
           - ipset_admin is search('<entry>1.1.2.0/24</entry>')
@@ -45,7 +42,7 @@
       ansible.builtin.assert:
         that:
           - ipset_external is search('<!--[^>]+Ansible managed:[^<]+-->')
-          - ipset_external is search('<short>test_svc_external</short>')
+          - ipset_external is search('<short>test_svc external</short>')
           - ipset_external is search('<entry>2.1.1.1</entry>')
           - ipset_external is search('<entry>206.207.252.35</entry>')
           - ipset_external is search('<entry>0.0.0.0/0</entry>')
@@ -54,7 +51,7 @@
       ansible.builtin.assert:
         that:
           - ipset_system is search('<!--[^>]+Ansible managed:[^<]+-->')
-          - ipset_system is search('<short>test_svc_system</short>')
+          - ipset_system is search('<short>test_svc system</short>')
           - ipset_system is search('<entry>1.2.1.1</entry>')
           - ipset_system is search('<entry>206.207.252.35</entry>')
           - ipset_system is search('<entry>1.2.2.0/24</entry>')
@@ -74,20 +71,19 @@
           - zone_block is search('<!--[^>]+Ansible managed:[^<]+-->')
           - zone_block is search('<interface name="if0"/>')
 
-    - name: Verify contents of zones/maintenance.xml
+    - name: Verify contents of zones/main.xml
       ansible.builtin.assert:
         that:
-          - zone_maintenance is search('<!--[^>]+Ansible managed:[^<]+-->')
-          - zone_maintenance is search('<short>test_svc_maintenance</short>')
-          - zone_maintenance is search('<source ipset="test_svc_admin"/>')
+          - zone_main is search('<!--[^>]+Ansible managed:[^<]+-->')
+          - zone_main is search('<short>test_svc maintenance</short>')
+          - zone_main is search('<source ipset="test_svc_admin"/>')
 
-    - name: Verify contents of zones/operation.xml
+    - name: Verify contents of zones/op.xml
       ansible.builtin.assert:
         that:
-          - zone_operation is search('<!--[^>]+Ansible managed:[^<]+-->')
-          - zone_operation is search('<short>test_svc_operation</short>')
-          - zone_operation is search('<service name="test_svc"/>')
-
+          - zone_op is search('<!--[^>]+Ansible managed:[^<]+-->')
+          - zone_op is search('<short>test_svc operation</short>')
+          - zone_op is search('<service name="test_svc"/>')
 
 - name: Verify deposition
   hosts: all
@@ -136,52 +132,51 @@
         - ipsets/svc_system.xml
         - services/svc.xml
         - zones/block.xml
-        - zones/svc_maintenance.xml
-        - zones/svc_operation.xml
-
+        - zones/svc_main.xml
+        - zones/svc_op.xml
 
 - name: Verify mode changes
   hosts: all
   gather_facts: false
   tasks:
-    - name: Retrieve maintenance_operation.xml
+    - name: Retrieve maintenance_op.xml
       ansible.builtin.slurp:
-        src: /etc/firewalld/zones/maintenance_operation.xml
+        src: /etc/firewalld/zones/maintenance_op.xml
       register: maintenance_encoded
 
-    - name: Decode maintenance_operation.xml
+    - name: Decode maintenance_op.xml
       ansible.builtin.set_fact:
         maintenance: "{{ maintenance_encoded.content | b64decode }}"
 
-    - name: Verify maintenance_operation.xml has no allowed sources
+    - name: Verify maintenance_op.xml has no allowed sources
       ansible.builtin.assert:
         that: maintenance is not search('<source ')
 
-    - name: Retrieve testing_operation.xml
+    - name: Retrieve testing_op.xml
       ansible.builtin.slurp:
-        src: /etc/firewalld/zones/testing_operation.xml
+        src: /etc/firewalld/zones/testing_op.xml
       register: testing_encoded
 
-    - name: Decode testing_operation.xml
+    - name: Decode testing_op.xml
       ansible.builtin.set_fact:
         testing: "{{ testing_encoded.content | b64decode }}"
 
-    - name: Verify testing_operation.xml only allows system sources
+    - name: Verify testing_op.xml only allows system sources
       ansible.builtin.assert:
         that:
           - testing is search('<source ipset="testing_system"/>')
           - testing is not search('<source ipset="testing_external"/>')
 
-    - name: Retrieve operation_operation.xml
+    - name: Retrieve operation_op.xml
       ansible.builtin.slurp:
-        src: /etc/firewalld/zones/operation_operation.xml
+        src: /etc/firewalld/zones/operation_op.xml
       register: operation_encoded
 
-    - name: Decode operation_operation.xml
+    - name: Decode operation_op.xml
       ansible.builtin.set_fact:
         operation: "{{ operation_encoded.content | b64decode }}"
 
-    - name: Verify operation_operation.xml only allows system sources
+    - name: Verify operation_op.xml only allows system sources
       ansible.builtin.assert:
         that:
           - operation is search('<source ipset="operation_system"/>')

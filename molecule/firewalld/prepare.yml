@@ -13,9 +13,9 @@
         state: directory
         recurse: true
 
-    - name: Place maintenance_operation.xml
+    - name: Place maintenance_op.xml
       ansible.builtin.copy:
-        dest: /etc/firewalld/zones/maintenance_operation.xml
+        dest: /etc/firewalld/zones/maintenance_op.xml
         content: |
           <?xml version="1.0" encoding="utf-8"?>
 
@@ -26,7 +26,7 @@
           -->
 
           <zone target="ACCEPT">
-            <short>maintenance_operation</short>
+            <short>maintenance_op</short>
             <description>All hosts that are allowed to access the hosted services.</description>
             <service name="maintenance"/>
             <source ipset="maintenance_system"/>
@@ -34,9 +34,9 @@
           </zone>
         mode: a+rw
 
-    - name: Place operation_operation.xml
+    - name: Place operation_op.xml
       ansible.builtin.copy:
-        dest: /etc/firewalld/zones/operation_operation.xml
+        dest: /etc/firewalld/zones/operation_op.xml
         content: |
           <?xml version="1.0" encoding="utf-8"?>
 
@@ -47,15 +47,15 @@
           -->
 
           <zone target="ACCEPT">
-            <short>operation_operation</short>
+            <short>operation_op</short>
             <description>All hosts that are allowed to access the hosted services.</description>
             <service name="operation"/>
           </zone>
         mode: a+rw
 
-    - name: Place testing_operation.xml
+    - name: Place testing_op.xml
       ansible.builtin.copy:
-        dest: /etc/firewalld/zones/testing_operation.xml
+        dest: /etc/firewalld/zones/testing_op.xml
         content: |
           <?xml version="1.0" encoding="utf-8"?>
 
@@ -66,7 +66,7 @@
           -->
 
           <zone target="ACCEPT">
-            <short>testing_operation</short>
+            <short>testing_op</short>
             <description>All hosts that are allowed to access the hosted services.</description>
             <service name="testing"/>
             <source ipset="testing_external"/>

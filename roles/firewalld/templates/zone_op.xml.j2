@@ -3,7 +3,7 @@
 {{ ansible_managed | ansible.builtin.comment('xml') }}
 
 <zone target="ACCEPT">
-  <short>{{ firewalld_service_name }}_operation</short>
+  <short>{{ firewalld_service_name }} operation</short>
   <description>All hosts that are allowed to access the hosted services.</description>
   <service name="{{ firewalld_service_name }}"/>
 </zone>

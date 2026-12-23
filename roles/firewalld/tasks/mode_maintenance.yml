@@ -1,8 +1,8 @@
 ---
-- name: Remove all access
+- name: Mode Maintenance | Remove all access
   ansible.builtin.template:
-    src: templates/zone_operation.xml.j2
-    dest: /etc/firewalld/zones/{{ firewalld_service_name }}_operation.xml
+    src: templates/zone_op.xml.j2
+    dest: /etc/firewalld/zones/{{ firewalld_service_name }}_op.xml
     owner: root
     group: root
     mode: u+r

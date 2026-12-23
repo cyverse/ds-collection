@@ -3,7 +3,7 @@
 {{ ansible_managed | ansible.builtin.comment('xml') }}
 
 <ipset type="hash:ip">
-  <short>{{ firewalld_service_name }}_system</short>
+  <short>{{ firewalld_service_name }} system</short>
   <description>
     The set of system hosts that require access to one of the hosted services
   </description>

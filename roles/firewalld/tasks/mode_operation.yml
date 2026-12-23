@@ -1,15 +1,15 @@
 ---
-- name: Ensure system access
+- name: Mode operation | Ensure system access
   ansible.builtin.lineinfile:
-    path: /etc/firewalld/zones/{{ firewalld_service_name }}_operation.xml
+    path: /etc/firewalld/zones/{{ firewalld_service_name }}_op.xml
     insertbefore: '</zone>'
     line: '  <source ipset="{{ firewalld_service_name }}_system"/>'
     state: present
   notify: Reload firewalld
 
-- name: Ensure no external access
+- name: Mode operation | Ensure no external access
   ansible.builtin.lineinfile:
-    path: /etc/firewalld/zones/{{ firewalld_service_name }}_operation.xml
+    path: /etc/firewalld/zones/{{ firewalld_service_name }}_op.xml
     insertbefore: '</zone>'
     line: '  <source ipset="{{ firewalld_service_name }}_external"/>'
     state: present

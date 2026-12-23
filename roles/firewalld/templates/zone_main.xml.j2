@@ -3,7 +3,7 @@
 {{ ansible_managed | ansible.builtin.comment('xml') }}
 
 <zone target="ACCEPT">
-  <short>{{ firewalld_service_name }}_maintenance</short>
+  <short>{{ firewalld_service_name }} maintenance</short>
   <description>All network connections from admin hosts are accepted.</description>
   <source ipset="{{ firewalld_service_name }}_admin"/>
 </zone>
