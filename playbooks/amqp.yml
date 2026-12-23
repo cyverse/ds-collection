@@ -2,8 +2,11 @@
 - name: Set up RabbitMQ broker
   hosts: amqp
   become: true
-  roles:
-    - role: cyverse.ds.firewalld
+  tasks:
+    - name: Configure firewall
+      ansible.builtin.include_role:
+        name: cyverse.ds.firewalld
+        tasks_from: "{{ task_file }}"
       vars:
         firewalld_service_name: amqp
         firewalld_service_ports: "{{ _amqp_broker_port }}"
@@ -12,8 +15,15 @@
           - "{{ groups['irods_catalog'] }}"
           - "{{ groups['webdav'] }}"
         firewalld_external_hosts: "{{ _amqp_external_clients }}"
+      loop:
+        - main.yml
+        - mode_operation.yml
+      loop_control:
+        loop_var: task_file
 
-    - role: cyverse.ds.rabbitmq
+    - name: Configure RabbitMQ
+      ansible.builtin.include_role:
+        name: cyverse.ds.rabbitmq
       vars:
         rabbitmq_admin_username: "{{ _amqp_admin_username }}"
         rabbitmq_admin_password: "{{ _amqp_admin_password }}"

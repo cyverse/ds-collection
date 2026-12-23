@@ -1,8 +1,31 @@
 ---
 - name: Test set up RabbitMQ broker
   hosts: amqp
+  become: true
   tasks:
-    - name: Verify firwall is configured correctly
+    - name: Verify firewall service name
+      ansible.builtin.stat:
+        path: /etc/firewalld/services/amqp.xml
+      register: resp
+      failed_when: not resp.stat.exists
+
+    - name: Verify firewall service ports
+      ansible.builtin.debug:
+        msg: 'TODO: implement'
+
+    - name: Verify firewall admin host
+      ansible.builtin.debug:
+        msg: 'TODO: implement'
+
+    - name: Verify firewall system hosts
+      ansible.builtin.debug:
+        msg: 'TODO: implement'
+
+    - name: Verify firewall external hosts
+      ansible.builtin.debug:
+        msg: 'TODO: implement'
+
+    - name: Verify firewalld mode_operation changes
       ansible.builtin.debug:
         msg: 'TODO: implement'
 
